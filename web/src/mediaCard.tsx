@@ -80,7 +80,7 @@ function MediaCardView({ shape }: { shape: MediaCardShape }) {
 					/>
 				)}
 			</div>
-			<div style={{ height: CAPTION_H, padding: '6px 2px 0', font: '500 14px/1.3 system-ui, sans-serif', color: '#222', overflow: 'hidden' }}>
+			<div style={{ height: CAPTION_H, padding: '6px 2px 0', font: '500 14px/1.3 system-ui, sans-serif', color: 'var(--tl-color-text)', overflow: 'hidden' }}>
 				{isEditing ? (
 					<textarea
 						// The double-click that opened the editor is still finishing, and its pointer-up takes focus
@@ -96,7 +96,7 @@ function MediaCardView({ shape }: { shape: MediaCardShape }) {
 								editor.setEditingShape(null)
 							}
 						}}
-						style={{ width: '100%', height: '100%', resize: 'none', border: '1px solid #bbb', borderRadius: 4, font: 'inherit', padding: 4, boxSizing: 'border-box' }}
+						style={{ width: '100%', height: '100%', resize: 'none', border: '1px solid var(--tl-color-low-border)', borderRadius: 4, font: 'inherit', padding: 4, boxSizing: 'border-box', color: 'var(--tl-color-text)', background: 'var(--tl-color-panel)' }}
 					/>
 				) : (
 					<>
