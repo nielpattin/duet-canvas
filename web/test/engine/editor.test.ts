@@ -37,3 +37,15 @@ test('an editor starts on the first page in index order', () => {
 	assert.equal(editor.currentPageId.get(), sortedPages(store)[0]!.id)
 	store.dispose()
 })
+
+test('store side effects run inside an editor transaction', () => {
+	const store = createCanvasStore()
+	const page = createPage(store, 'Side effects')
+	const deleted: string[] = []
+	store.sideEffects.registerAfterDeleteHandler('page', (record) => deleted.push(record.id))
+	const editor = new CanvasEditor(store)
+	editor.run(() => store.remove([page.id]))
+	assert.deepEqual(deleted, [page.id])
+	assert.equal(editor.history.canUndo, true)
+	store.dispose()
+})
