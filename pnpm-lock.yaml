@@ -187,9 +187,6 @@ importers:
       '@tldraw/store':
         specifier: 5.6.0
         version: 5.6.0(react@19.3.1)
-      '@tldraw/sync-core':
-        specifier: 5.6.0
-        version: 5.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tldraw/tlschema':
         specifier: 5.6.0
         version: 5.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -144,7 +144,7 @@ httpServer.on('upgrade', (req, socket, head) => {
 		socket.destroy()
 		return
 	}
-	wss.handleUpgrade(req, socket, head, (ws) => room.handleSocketConnect({ sessionId, socket: ws }))
+	wss.handleUpgrade(req, socket, head, (ws) => room.connect(sessionId, ws))
 })
 
 const shutdown = () => {

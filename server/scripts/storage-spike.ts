@@ -1,12 +1,11 @@
 // Phase 0 spike: the new storage must read the real canvas database, migrate
-// its schema, write a record, and hand the file back to the reference storage.
-// It works on a copy; the live database is never opened for write.
+// its schema, write and delete a record, and reopen the file with the same
+// format. It works on a copy; the live database is never opened for write.
 import assert from 'node:assert/strict'
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { NodeSqliteWrapper, SQLiteSyncStorage as ReferenceStorage } from '@tldraw/sync-core'
 import { PageRecordType, type TLRecord, type TLPageId } from '@tldraw/tlschema'
 import type { IndexKey } from '@tldraw/utils'
 import { schema } from '../src/mediaCard.ts'
@@ -56,29 +55,16 @@ try {
 	console.log(`wrote ${page.id} at clock ${written.documentClock}`)
 	firstDb.close()
 
-	const referenceDb = new DatabaseSync(database)
-	const reference = new ReferenceStorage<TLRecord>({ sql: new NodeSqliteWrapper(referenceDb) })
-	const fromReference = reference.transaction((txn) => txn.get(page.id)).result
-	assert.equal(fromReference?.id, page.id, 'reference storage reads the new record')
-	assert.equal(reference.getClock(), 1115)
-	reference.transaction((txn) => txn.delete(page.id))
-	assert.equal(reference.getClock(), 1116)
-	// The reference storage prunes tombstones on a trailing throttle; let it
-	// finish before closing the database it holds statements on.
-	const { promise: pruneDone, resolve: pruneFinished } = Promise.withResolvers<void>()
-	setTimeout(pruneFinished, 1100)
-	await pruneDone
-	referenceDb.close()
-	console.log('reference storage reads the record and tombstones it')
-
 	const finalDb = new DatabaseSync(database)
 	const final = new SQLiteSyncStorage(finalDb)
-	assert.equal(final.transaction((txn) => txn.get(page.id)).result, undefined)
+	assert.equal(final.transaction((txn) => txn.get(page.id)).result?.id, page.id)
+	const deleted = final.transaction((txn) => txn.delete(page.id))
+	assert.equal(deleted.documentClock, 1116)
 	const changes = final.transaction((txn) => txn.getChangesSince(1115)).result
 	assert.deepEqual(changes?.diff.deletes, [page.id])
 	assert.equal(final.getClock(), 1116)
 	finalDb.close()
-	console.log('new storage sees the reference tombstone and the final clock')
+	console.log('new storage sees its tombstone and the final clock')
 	console.log('PASS')
 } finally {
 	rmSync(dir, { recursive: true, force: true })

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { TLSyncStorageTransaction } from '@tldraw/sync-core'
+import type { StorageTransaction } from './storage/storage.ts'
 import {
 	createBindingId,
 	createShapeId,
@@ -157,7 +157,7 @@ const isBinding = (r: TLRecord): r is TLBinding => r.typeName === 'binding'
 const isArrowBinding = (r: TLRecord): r is TLArrowBinding => isBinding(r) && r.type === 'arrow'
 const isPage = (r: TLRecord): r is TLPage => r.typeName === 'page'
 
-type Txn = TLSyncStorageTransaction<TLRecord>
+type Txn = StorageTransaction<TLRecord>
 
 const isPending = (s: TLShape) => metaOf(s).kind === 'agent-reply' && metaOf(s).status === 'pending'
 
