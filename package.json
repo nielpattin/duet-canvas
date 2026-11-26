@@ -11,7 +11,16 @@
     "build": "pnpm -r build",
     "start": "pnpm --filter server start",
     "typecheck": "pnpm -r typecheck",
-    "test:agents": "pnpm --filter server test:agents"
+    "test:agents": "pnpm --filter server test:agents",
+    "typecheck:parity": "tsc -p parity/tsconfig.json",
+    "parity:seed": "node parity/seed.ts",
+    "test:visual": "node parity/seed.ts && playwright test -c parity/playwright.config.ts",
+    "test:visual:update": "node parity/seed.ts && playwright test -c parity/playwright.config.ts --update-snapshots"
   },
-  "packageManager": "pnpm@12.18.0"
+  "packageManager": "pnpm@12.18.0",
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.19.2",
+    "typescript": "7.0.2"
+  }
 }

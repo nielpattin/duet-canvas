@@ -6,6 +6,9 @@ dist
 # Canvas data (database, uploads, last UI context), including local test dirs
 .data
 .data-*
+.parity
+test-results
+playwright-report
 
 # Local env and OS noise
 .env
