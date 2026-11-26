@@ -1,11 +1,11 @@
 import { SparkIcon } from './icons.tsx'
+import { CAPTION_H, MEDIA_CARD, mediaCardProps, type MediaCardProps } from './engine/model/mediaCard.ts'
 import { createShapeId,
 	HTMLContainer,
 	Rectangle2d,
 	resizeBox,
 	ShapeUtil,
 	stopEventPropagation,
-	T,
 	useEditor,
 	useValue,
 	type Editor,
@@ -16,25 +16,6 @@ import { createShapeId,
 } from 'tldraw'
 
 // One shape for an image, GIF or video together with its caption, so the caption can never be left behind.
-// The server defines the same shape (server/src/mediaCard.ts): keep the two in sync, the sync room rejects a mismatch.
-export const MEDIA_CARD = 'media-card'
-
-/** Height of the caption strip under the picture. */
-export const CAPTION_H = 48
-
-export interface MediaCardProps {
-	/** Picture width. */
-	w: number
-	/** Picture height (the caption strip comes on top of this). */
-	h: number
-	kind: 'image' | 'video'
-	/** Where the file is served from, e.g. /uploads/<uuid>-name.png */
-	src: string
-	mimeType: string
-	name: string
-	caption: string
-}
-
 declare module 'tldraw' {
 	interface TLGlobalShapePropsMap {
 		'media-card': MediaCardProps
@@ -115,15 +96,7 @@ function MediaCardView({ shape }: { shape: MediaCardShape }) {
 
 export class MediaCardShapeUtil extends ShapeUtil<MediaCardShape> {
 	static override type = MEDIA_CARD
-	static override props = {
-		w: T.number,
-		h: T.number,
-		kind: T.literalEnum('image', 'video'),
-		src: T.string,
-		mimeType: T.string,
-		name: T.string,
-		caption: T.string,
-	}
+	static override props = mediaCardProps
 
 	override getDefaultProps(): MediaCardProps {
 		return { w: 320, h: 240, kind: 'image', src: '', mimeType: '', name: '', caption: '' }

@@ -12,6 +12,8 @@
     "start": "pnpm --filter server start",
     "typecheck": "pnpm -r typecheck",
     "test:agents": "pnpm --filter server test:agents",
+    "test:engine": "pnpm --filter web test:engine",
+    "typecheck:engine": "pnpm --filter web typecheck:engine",
     "typecheck:parity": "tsc -p parity/tsconfig.json",
     "parity:seed": "node parity/seed.ts",
     "test:visual": "node parity/seed.ts && playwright test -c parity/playwright.config.ts",
