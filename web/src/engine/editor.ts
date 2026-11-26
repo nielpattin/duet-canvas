@@ -9,17 +9,29 @@ import { createCanvasStore, type CanvasStore } from './model/store.ts'
 
 export const DEFAULT_CAMERA: Camera = { x: 0, y: 0, z: 1 }
 
+export type Cursor = string | { type: string; rotation?: number }
+
 export class CanvasEditor {
 	readonly store: CanvasStore
 	readonly history = new HistoryManager()
 	readonly selection = new SelectionState()
 	readonly currentPageId = atom<TLPageId>('currentPageId', DEFAULT_PAGE_ID)
 	readonly camera = atom<Camera>('camera', DEFAULT_CAMERA)
+	readonly cursor = atom<Cursor>('cursor', 'default')
+	readonly currentToolId = atom<string>('currentToolId', 'select')
 
 	constructor(store: CanvasStore = createCanvasStore()) {
 		this.store = store
 		const first = sortedPages(store)[0]
 		if (first) this.currentPageId.set(first.id)
+	}
+
+	setCursor(cursor: Cursor) {
+		this.cursor.set(cursor)
+	}
+
+	setCurrentTool(id: string) {
+		this.currentToolId.set(id)
 	}
 
 	// One user transaction: the diff is the unit of undo.
