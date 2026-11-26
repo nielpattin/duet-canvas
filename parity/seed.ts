@@ -116,6 +116,23 @@ writeFileSync(
 	) + '\n'
 )
 
+if (process.env.PARITY_UPDATE_SPIKE === '1') {
+	const records = room.storage.transaction((txn) => Array.from(txn.values())).result
+	const spikeDir = join(root, 'web/src/engine/spike')
+	mkdirSync(spikeDir, { recursive: true })
+	writeFileSync(
+		join(spikeDir, 'fixture.json'),
+		JSON.stringify(
+			records.filter(
+				(record) =>
+					record.typeName === 'page' || record.typeName === 'shape' || record.typeName === 'binding'
+			),
+			null,
+			'\t'
+		) + '\n'
+	)
+}
+
 console.log(`seeded ${dataDir}`)
 closeRoom()
 process.exit(0)
