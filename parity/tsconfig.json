@@ -10,5 +10,11 @@
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true
 	},
-	"include": ["seed.ts", "capture.spec.ts", "playwright.config.ts", "inspect-arrows.ts"]
+	"include": [
+		"seed.ts",
+		"capture.spec.ts",
+		"playwright.config.ts",
+		"inspect-arrows.ts",
+		"inspect-text.ts"
+	]
 }

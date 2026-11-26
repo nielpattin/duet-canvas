@@ -9,6 +9,13 @@ isolated port/data dir, and compares screenshots at fixed viewports and themes.
 pnpm parity:seed          # rewrite .parity/data with the fixture
 pnpm test:visual:update   # seed + capture reference goldens
 pnpm test:visual          # seed + compare against the goldens
+ ```
+
+With the reference server up, the live DOM can be measured directly:
+
+```sh
+pnpm parity:arrows        # bound/elbow arrow paths
+pnpm parity:text          # text display and TipTap editing metrics
 ```
 
 `test:visual` and `test:visual:update` start the reference server through

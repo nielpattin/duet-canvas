@@ -17,6 +17,7 @@
     "typecheck:parity": "tsc -p parity/tsconfig.json",
     "parity:seed": "node parity/seed.ts",
     "parity:arrows": "node parity/inspect-arrows.ts",
+    "parity:text": "node parity/inspect-text.ts",
     "test:visual": "node parity/seed.ts && playwright test -c parity/playwright.config.ts",
     "test:visual:update": "node parity/seed.ts && playwright test -c parity/playwright.config.ts --update-snapshots"
   },
