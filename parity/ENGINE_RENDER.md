@@ -14,7 +14,8 @@ with a camera, culls off-screen shapes and uses HTML for text.
 - pixels over 32 delta: **4.40%**
 
 The first store-driven pass measured 12.23 / 10.73% / 9.66%; label wrapping,
-reference fills, rounded corners and the grid phase moved it down. The remaining
+reference fills, rounded corners and the grid phase moved it down; the current gate
+is 5.35 / 7.37% / 3.83%. The remaining
 gap is mostly typography, arrow labels and the absent app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
@@ -32,6 +33,12 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 - HTML text/notes/captions using the measured IBM Plex Sans and Shantell Sans
   metrics; SVG geometry for shapes and arrows.
 - Terminal gap and open chevron geometry from Spike 3.
+- Circular arc routes through the reference's measured circle, start/end
+  arrowhead styles, and the full start/middle/end handle set.
+- Arrow creation binds both terminals to the shapes under the drag, and the
+  handle drags update/remove those bindings.
+- The arrow tool (`a`), endpoint handles, middle bend handle, and a query-only
+  head/route matrix at `/engine.html?arrows=1`.
 - Draw segments decoded through the MIT `b64Vecs` data layer.
 - Media-card image/video plus caption strip.
 
@@ -39,7 +46,8 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 
 - Toolbar, style panel, menus, pages, zoom, chat and mark UI are not mounted.
 - `draw` uses a plain path: no pressure width, jitter or fill.
-- Elbows use rounded three-segment paths; the reference route still differs.
+- Elbows use rounded three-segment paths; the reference route still differs
+  where shape geometry chooses a non-midpoint elbow.
 - Text marks (bold/italic/links/lists) render, but measured auto-grow and
   every TipTap mark are not complete.
 - Image/video assets, frames, lines, highlights, embeds and bookmarks have
@@ -61,4 +69,5 @@ media-card captions get an inline input on the same contract. Copy/cut/paste,
 duplicate, select-all, arrow nudging and a Duplicate/Copy/Cut/Delete context menu
 are wired to the same history and selection contract.
 
-Evidence: `parity/spikes/engine-select.png`, `parity/spikes/engine-transform.png`.
+Evidence: `parity/spikes/engine-select.png`, `parity/spikes/engine-transform.png`,
+`parity/spikes/engine-arc.png`, `parity/spikes/engine-arrows.png`.

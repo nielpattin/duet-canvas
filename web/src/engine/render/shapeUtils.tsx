@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { b64Vecs, type TLAsset, type TLBinding, type TLShape } from '@tldraw/tlschema'
-import { arrowheadPath, terminalPoint } from '../geometry/arrow.ts'
+import { ARROW_TERMINAL_GAP, arrowheadPath, circleArc, circleEllipseIntersection, circleRectIntersections, circleThrough, distanceToQuadratic, quadraticBounds, quadraticPoint, terminalPoint } from '../geometry/arrow.ts'
 import type { Box, Point } from '../model/geometry.ts'
 import { CAPTION_H } from '../model/mediaCard.ts'
 import { RichText } from './RichText.tsx'
@@ -731,7 +731,79 @@ function edgePoint(shape: TLShape, toward: Point, ctx: RenderContext): Point {
 	return { x: middle.x + dx * t, y: middle.y + dy * t }
 }
 
-function arrowEndpoints(shape: TLShape, ctx: RenderContext): { start: Point; end: Point; elbow: boolean } {
+export interface ArrowGeometry {
+	start: Point
+	end: Point
+	elbow: boolean
+	control: Point | null
+	points: Point[]
+}
+
+function bindingAnchor(shape: TLShape, binding: TLBinding, toward: Point, ctx: RenderContext): Point {
+	const box = shapeBounds(shape, ctx)
+	const props = binding.props as { normalizedAnchor?: { x: number; y: number }; isPrecise?: boolean; isExact?: boolean }
+	if ((props.isPrecise || props.isExact) && props.normalizedAnchor) {
+		return { x: box.x + props.normalizedAnchor.x * box.w, y: box.y + props.normalizedAnchor.y * box.h }
+	}
+	return edgePoint(shape, toward, ctx)
+}
+
+function arrowEndpoint(shape: TLShape, binding: TLBinding | undefined, fallback: Point, toward: Point, hasHead: boolean, ctx: RenderContext): Point {
+	if (!binding) return fallback
+	const target = ctx.byId.get(binding.toId)
+	if (!target) return fallback
+	const edge = bindingAnchor(target, binding, toward, ctx)
+	return terminalPoint(edge, toward, hasHead)
+}
+
+function trimPolyline(points: Point[], startGap: number, endGap: number): Point[] {
+	if (points.length < 2) return points
+	const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
+	const interpolate = (a: Point, b: Point, gap: number): Point => {
+		const length = distance(a, b) || 1
+		return { x: a.x + ((b.x - a.x) / length) * gap, y: a.y + ((b.y - a.y) / length) * gap }
+	}
+	const trimmed = [...points]
+	if (startGap > 0) {
+		let remaining = startGap
+		for (let i = 1; i < trimmed.length; i++) {
+			const length = distance(trimmed[i - 1]!, trimmed[i]!)
+			if (length >= remaining) {
+				const point = interpolate(trimmed[i - 1]!, trimmed[i]!, remaining)
+				trimmed.splice(0, i, point)
+				break
+			}
+			remaining -= length
+		}
+	}
+	if (endGap > 0 && trimmed.length > 1) {
+		let remaining = endGap
+		for (let i = trimmed.length - 2; i >= 0; i--) {
+			const length = distance(trimmed[i + 1]!, trimmed[i]!)
+			if (length >= remaining) {
+				const point = interpolate(trimmed[i + 1]!, trimmed[i]!, remaining)
+				trimmed.splice(i + 1, trimmed.length, point)
+				break
+			}
+			remaining -= length
+		}
+	}
+	return trimmed
+}
+
+function boundIntersection(shape: TLShape, circle: { x: number; y: number; r: number }, toward: Point, ctx: RenderContext): Point | null {
+	const box = shapeBounds(shape, ctx)
+	const props = propsOf(shape)
+	if (shape.type === 'geo' && props.geo === 'ellipse') {
+		return circleEllipseIntersection(circle, box, toward)
+	}
+	const points = circleRectIntersections(circle, box)
+	if (points.length === 0) return null
+	points.sort((a, b) => Math.hypot(a.x - toward.x, a.y - toward.y) - Math.hypot(b.x - toward.x, b.y - toward.y))
+	return points[0] ?? null
+}
+
+export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry {
 	const props = propsOf(shape)
 	const startBinding = bindingFor(shape, 'start', ctx)
 	const endBinding = bindingFor(shape, 'end', ctx)
@@ -742,10 +814,35 @@ function arrowEndpoints(shape: TLShape, ctx: RenderContext): { start: Point; end
 	const abs = absolutePosition(shape, ctx.byId)
 	const sourceCenter = source ? centerOf(source, ctx) : { x: abs.x + (startRaw?.x ?? 0), y: abs.y + (startRaw?.y ?? 0) }
 	const targetCenter = target ? centerOf(target, ctx) : { x: abs.x + (endRaw?.x ?? 0), y: abs.y + (endRaw?.y ?? 0) }
-	const start = source ? edgePoint(source, targetCenter, ctx) : sourceCenter
-	const edge = target ? edgePoint(target, sourceCenter, ctx) : targetCenter
-	const end = terminalPoint(edge, start, props.arrowheadEnd !== 'none')
-	return { start, end, elbow: props.kind === 'elbow' && Math.abs(end.y - start.y) > 1 }
+	const kind = String(props.kind ?? 'arc')
+	const bend = Number(props.bend ?? 0)
+	const headStart = String(props.arrowheadStart ?? 'none')
+	const headEnd = String(props.arrowheadEnd ?? 'arrow')
+	if (kind === 'arc' && Math.abs(bend) > 0.01) {
+		const dx = targetCenter.x - sourceCenter.x
+		const dy = targetCenter.y - sourceCenter.y
+		const length = Math.hypot(dx, dy) || 1
+		const middle = {
+			x: (sourceCenter.x + targetCenter.x) / 2 - (dy / length) * bend,
+			y: (sourceCenter.y + targetCenter.y) / 2 + (dx / length) * bend,
+		}
+		const circle = circleThrough(sourceCenter, targetCenter, middle)
+		if (circle) {
+			const sourcePoint = source ? boundIntersection(source, circle, targetCenter, ctx) ?? centerOf(source, ctx) : sourceCenter
+			const targetPoint = target ? boundIntersection(target, circle, sourceCenter, ctx) ?? centerOf(target, ctx) : targetCenter
+			const full = circleArc(circle, sourcePoint, targetPoint, middle, 40)
+			const points = trimPolyline(full, headStart !== 'none' && !!startBinding ? ARROW_TERMINAL_GAP : 0, headEnd !== 'none' && !!endBinding ? ARROW_TERMINAL_GAP : 0)
+			return { start: points[0] ?? sourcePoint, end: points[points.length - 1] ?? targetPoint, elbow: false, control: null, points }
+		}
+	}
+	const start = arrowEndpoint(source!, startBinding, sourceCenter, targetCenter, headStart !== 'none', ctx)
+	const end = arrowEndpoint(target!, endBinding, targetCenter, sourceCenter, headEnd !== 'none', ctx)
+	if (kind === 'elbow' && Math.abs(end.y - start.y) > 1) {
+		const fraction = Math.min(1, Math.max(0, Number(props.elbowMidPoint ?? 0.5)))
+		const midX = start.x + (end.x - start.x) * fraction
+		return { start, end, elbow: true, control: null, points: [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end] }
+	}
+	return { start, end, elbow: false, control: null, points: [start, end] }
 }
 
 
@@ -772,48 +869,102 @@ function roundedPolyline(points: Point[], radius: number): string {
 	return `${path} L ${last.x} ${last.y}`
 }
 
+function arrowStrokeWidth(props: Props): number {
+	if (props.size === 's') return 2.5
+	if (props.size === 'l') return 5
+	return 3.5
+}
+
+function arrowheadElement(type: string, tip: Point, from: Point, color: string, strokeWidth: number): ReactNode {
+	if (type === 'none') return null
+	const dx = tip.x - from.x
+	const dy = tip.y - from.y
+	const length = Math.hypot(dx, dy) || 1
+	const ux = dx / length
+	const uy = dy / length
+	const nx = uy
+	const ny = -ux
+	const base = { x: tip.x - ux * 9.0933, y: tip.y - uy * 9.0933 }
+	const width = 5.25
+	const left = { x: base.x + nx * width, y: base.y + ny * width }
+	const right = { x: base.x - nx * width, y: base.y - ny * width }
+	switch (type) {
+		case 'triangle':
+		case 'inverted':
+			return <polygon points={`${tip.x},${tip.y} ${left.x},${left.y} ${right.x},${right.y}`} fill={color} stroke={color} strokeWidth={strokeWidth / 2} strokeLinejoin="round" />
+		case 'square':
+			return <rect x={base.x - width} y={base.y - width} width={width * 2} height={width * 2} transform={`rotate(${(Math.atan2(uy, ux) * 180) / Math.PI} ${base.x} ${base.y})`} fill="none" stroke={color} strokeWidth={strokeWidth} />
+		case 'dot':
+			return <circle cx={tip.x - ux * 4} cy={tip.y - uy * 4} r={4.5} fill={color} stroke={color} strokeWidth={strokeWidth / 2} />
+		case 'diamond':
+			return <polygon points={`${tip.x},${tip.y} ${base.x + nx * 5},${base.y + ny * 5} ${base.x},${base.y} ${base.x - nx * 5},${base.y - ny * 5}`} fill={color} stroke={color} strokeWidth={strokeWidth / 2} strokeLinejoin="round" />
+		case 'pipe':
+		case 'bar':
+			return <line x1={tip.x + nx * 5} y1={tip.y + ny * 5} x2={tip.x - nx * 5} y2={tip.y - ny * 5} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+		default:
+			return <path d={arrowheadPath(tip, from)} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+	}
+}
+
+function pointAlongPolyline(points: Point[], t: number): Point {
+	if (points.length < 2) return points[0] ?? { x: 0, y: 0 }
+	const lengths: number[] = []
+	let total = 0
+	for (let i = 1; i < points.length; i++) {
+		const length = Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y)
+		lengths.push(length)
+		total += length
+	}
+	let target = Math.max(0, Math.min(1, t)) * total
+	for (let i = 0; i < lengths.length; i++) {
+		if (target <= lengths[i]!) {
+			const ratio = lengths[i] === 0 ? 0 : target / lengths[i]!
+			return { x: points[i]!.x + (points[i + 1]!.x - points[i]!.x) * ratio, y: points[i]!.y + (points[i + 1]!.y - points[i]!.y) * ratio }
+		}
+		target -= lengths[i]!
+	}
+	return points[points.length - 1]!
+}
+
 class ArrowUtil extends ShapeUtil {
 	readonly type = 'arrow'
 
 	getBounds(shape: TLShape, ctx: RenderContext): Box {
-		const { start, end } = arrowEndpoints(shape, ctx)
-		const x = Math.min(start.x, end.x)
-		const y = Math.min(start.y, end.y)
-		return { x, y, w: Math.max(1, Math.abs(end.x - start.x)), h: Math.max(1, Math.abs(end.y - start.y)) }
+		const geometry = arrowGeometry(shape, ctx)
+		if (geometry.control) return quadraticBounds(geometry.start, geometry.control, geometry.end)
+		const xs = geometry.points.map((point) => point.x)
+		const ys = geometry.points.map((point) => point.y)
+		const minX = Math.min(...xs)
+		const minY = Math.min(...ys)
+		return { x: minX, y: minY, w: Math.max(1, Math.max(...xs) - minX), h: Math.max(1, Math.max(...ys) - minY) }
 	}
 
 	hitTest(shape: TLShape, point: Point, ctx: RenderContext, tolerance = 8): boolean {
-		const { start, end, elbow } = arrowEndpoints(shape, ctx)
-		if (!elbow) return distanceToSegment(point, start, end) <= tolerance
-		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
-		return (
-			distanceToSegment(point, start, { x: mid.x, y: start.y }) <= tolerance ||
-			distanceToSegment(point, { x: mid.x, y: start.y }, { x: mid.x, y: end.y }) <= tolerance ||
-			distanceToSegment(point, { x: mid.x, y: end.y }, end) <= tolerance
-		)
+		const geometry = arrowGeometry(shape, ctx)
+		if (geometry.control) return distanceToQuadratic(point, geometry.start, geometry.control, geometry.end) <= tolerance
+		for (let i = 1; i < geometry.points.length; i++) {
+			if (distanceToSegment(point, geometry.points[i - 1]!, geometry.points[i]!) <= tolerance) return true
+		}
+		return false
 	}
 
 	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
 		const props = propsOf(shape)
-		const { start, end, elbow } = arrowEndpoints(shape, ctx)
-		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
-		const path = elbow
-			? roundedPolyline(
-					[
-						start,
-						{ x: mid.x, y: start.y },
-						{ x: mid.x, y: end.y },
-						end,
-					],
-					7
-				)
-			: `M ${start.x} ${start.y} L ${end.x} ${end.y}`
-		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
-		const head = arrowheadPath(end, elbow ? { x: mid.x, y: end.y } : start)
+		const geometry = arrowGeometry(shape, ctx)
+		const path = geometry.elbow
+			? roundedPolyline(geometry.points, 7)
+			: geometry.points.length > 2
+				? `M ${geometry.points.map((point) => `${point.x} ${point.y}`).join(' L ')}`
+				: `M ${geometry.start.x} ${geometry.start.y} L ${geometry.end.x} ${geometry.end.y}`
+		const color = COLORS[String(props.color ?? 'black')] ?? '#1d1d1d'
+		const strokeWidth = arrowStrokeWidth(props)
+		const startFrom = geometry.control ?? geometry.points[1] ?? geometry.end
+		const endFrom = geometry.control ?? geometry.points[geometry.points.length - 2] ?? geometry.start
 		return (
 			<g key={shape.id}>
-				<path d={path} fill="none" stroke={color} strokeWidth={3.5} />
-				{props.arrowheadEnd !== 'none' && <path d={head} fill="none" stroke={color} strokeWidth={3.5} />}
+				<path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+				{arrowheadElement(String(props.arrowheadStart ?? 'none'), geometry.start, startFrom, color, strokeWidth)}
+				{arrowheadElement(String(props.arrowheadEnd ?? 'arrow'), geometry.end, endFrom, color, strokeWidth)}
 			</g>
 		)
 	}
@@ -822,8 +973,11 @@ class ArrowUtil extends ShapeUtil {
 		const props = propsOf(shape)
 		const text = textOf(props.richText).trim()
 		if (!text) return null
-		const { start, end } = arrowEndpoints(shape, ctx)
-		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+		const geometry = arrowGeometry(shape, ctx)
+		const t = Math.min(1, Math.max(0, Number(props.labelPosition ?? 0.5)))
+		const mid = geometry.control
+			? quadraticPoint(geometry.start, geometry.control, geometry.end, t)
+			: pointAlongPolyline(geometry.points, t)
 		return (
 			<div
 				key={`${shape.id}:label`}

@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { panByViewport, viewportToPage, zoomAtViewportPoint, type Camera } from '../model/camera.ts'
 import type { Box, Point } from '../model/geometry.ts'
-import type { TLShape } from '@tldraw/tlschema'
+import { createBindingId, type TLRecord, type TLShape } from '@tldraw/tlschema'
 import { EngineCanvas } from '../render/EngineCanvas.tsx'
 import { buildScene } from '../render/scene.ts'
 import { useMountEffect } from '../react/useMountEffect.ts'
@@ -12,8 +12,10 @@ import { getSelectionHandle, selectedShapes, selectionBounds } from './selection
 import { resizeBox, resizeShapes, rotateShapes, snapOffset, type ResizeHandle } from './transform.ts'
 import { CaptionEditorOverlay, TextEditorOverlay } from './TextEditorOverlay.tsx'
 import { cloneShapes } from './clipboard.ts'
+import { createArrow } from './arrow.ts'
+import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
-import { shapeBounds } from '../render/shapeUtils.tsx'
+import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
 
 type Drag =
 	| { mode: 'pan'; startX: number; startY: number; camera: Camera }
@@ -36,6 +38,9 @@ type Drag =
 			before: Map<string, TLShape>
 	  }
 	| { mode: 'rotate'; center: Point; startAngle: number; originals: TLShape[]; before: Map<string, TLShape> }
+	| { mode: 'arrow'; start: Point; sourceId?: string }
+	| { mode: 'arrow-terminal'; shape: TLShape; terminal: 'start' | 'end'; before: Map<string, TLRecord> }
+	| { mode: 'arrow-bend'; shape: TLShape; before: Map<string, TLRecord> }
 
 function normalizedBox(a: Point, b: Point): Box {
 	return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
@@ -83,6 +88,25 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		container.current?.releasePointerCapture(event.pointerId)
 	}
 
+	const snapshotStore = (): Map<string, TLRecord> =>
+		new Map(editor.store.allRecords().map((record): [string, TLRecord] => [record.id, record]))
+
+	const recordAllChanges = (before: Map<string, TLRecord>) => {
+		const after = snapshotStore()
+		const added: Record<string, TLRecord> = {}
+		const updated: Record<string, [TLRecord, TLRecord]> = {}
+		const removed: Record<string, TLRecord> = {}
+		for (const [id, record] of after) {
+			const previous = before.get(id)
+			if (!previous) added[id] = record
+			else if (JSON.stringify(record) !== JSON.stringify(previous)) updated[id] = [previous, record]
+		}
+		for (const [id, record] of before) if (!after.has(id)) removed[id] = record
+		if (Object.keys(added).length + Object.keys(updated).length + Object.keys(removed).length > 0) {
+			editor.history.record({ added, updated, removed })
+		}
+	}
+
 	const recordTransform = (before: Map<string, TLShape>) => {
 		const updated: Record<string, [TLShape, TLShape]> = {}
 		for (const [id, previous] of before) {
@@ -106,7 +130,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const deleteSelection = () => {
 		const ids = editor.selection.selectedIds.get()
 		if (ids.length === 0) return
-		editor.run(() => editor.store.remove(ids as TLShape['id'][]))
+		const bindingIds = scene.bindings.filter((binding) => ids.includes(binding.fromId) || ids.includes(binding.toId)).map((binding) => binding.id)
+		editor.run(() => editor.store.remove([...ids, ...bindingIds] as TLShape['id'][]))
 		editor.selection.clear()
 	}
 
@@ -136,7 +161,32 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		const point = pagePoint(event)
+		if (tool === 'arrow') {
+			const source = hitTest(scene, point, 8 / camera.z)
+			drag.current = { mode: 'arrow', start: point, sourceId: source?.type !== 'arrow' ? source?.id : undefined }
+			capture(event)
+			return
+		}
 		const selectedIds = editor.selection.selectedIds.get()
+		const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
+		if (selectedArrow?.type === 'arrow') {
+			const geometry = arrowGeometry(selectedArrow, sceneContext(scene))
+			const tolerance = 10 / camera.z
+			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
+			for (const terminal of ['start', 'end'] as const) {
+				const pointAt = terminal === 'start' ? geometry.start : geometry.end
+				if (Math.hypot(point.x - pointAt.x, point.y - pointAt.y) <= tolerance) {
+					drag.current = { mode: 'arrow-terminal', shape: selectedArrow, terminal, before: snapshotStore() }
+					capture(event)
+					return
+				}
+			}
+			if (middle && (selectedArrow.props as { kind?: string }).kind !== 'elbow' && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
+				drag.current = { mode: 'arrow-bend', shape: selectedArrow, before: snapshotStore() }
+				capture(event)
+				return
+			}
+		}
 		const box = selectionBounds(scene, selectedIds)
 		const handle = box ? getSelectionHandle(box, point, camera.z) : null
 		if (box && handle) {
@@ -234,6 +284,46 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			editor.store.put(rotateShapes(current.originals, angle - current.startAngle))
 			return
 		}
+		if (current.mode === 'arrow') return
+		if (current.mode === 'arrow-terminal') {
+			const point = pagePoint(event)
+			const currentScene = buildScene(editor.store.allRecords(), pageId)
+			const ctx = sceneContext(currentScene)
+			const shape = editor.store.get(current.shape.id) as TLShape | undefined
+			if (!shape) return
+			const hit = hitTest(currentScene, point, 8 / camera.z)
+			const target = hit && hit.id !== shape.id && hit.type !== 'arrow' ? hit : undefined
+			const props = { ...(shape.props as Record<string, unknown>) }
+			const existing = currentScene.bindings.find((binding) => binding.fromId === shape.id && (binding.props as { terminal?: string }).terminal === current.terminal)
+			if (target) {
+				const targetBox = shapeBounds(target, ctx)
+				props[current.terminal] = { x: targetBox.x + targetBox.w / 2, y: targetBox.y + targetBox.h / 2 }
+				if (existing) {
+					editor.store.put([{ ...existing, toId: target.id, props: { ...(existing.props as object), normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' } } as TLRecord])
+				} else {
+					editor.store.put([{ id: createBindingId(), typeName: 'binding', type: 'arrow', fromId: shape.id, toId: target.id, props: { terminal: current.terminal, normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' }, meta: {} } as TLRecord])
+				}
+			} else {
+				props[current.terminal] = point
+				if (existing) editor.store.remove([existing.id])
+			}
+			editor.store.put([{ ...shape, x: 0, y: 0, props } as TLShape])
+			return
+		}
+		if (current.mode === 'arrow-bend') {
+			const point = pagePoint(event)
+			const currentScene = buildScene(editor.store.allRecords(), pageId)
+			const shape = editor.store.get(current.shape.id) as TLShape | undefined
+			if (!shape) return
+			const geometry = arrowGeometry(shape, sceneContext(currentScene))
+			const dx = geometry.end.x - geometry.start.x
+			const dy = geometry.end.y - geometry.start.y
+			const length = Math.hypot(dx, dy) || 1
+			const middle = { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
+			const bend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
+			editor.store.put([{ ...shape, x: 0, y: 0, props: { ...(shape.props as object), bend } } as TLShape])
+			return
+		}
 		setMarquee(normalizedBox(current.start, pagePoint(event)))
 	}
 
@@ -247,6 +337,27 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		}
 		if (current?.mode === 'resize' || current?.mode === 'rotate') {
 			recordTransform(current.before)
+			release(event)
+			return
+		}
+		if (current?.mode === 'arrow-terminal' || current?.mode === 'arrow-bend') {
+			recordAllChanges(current.before)
+			release(event)
+			return
+		}
+		if (current?.mode === 'arrow') {
+			const end = pagePoint(event)
+			if (Math.hypot(end.x - current.start.x, end.y - current.start.y) < 4) {
+				release(event)
+				return
+			}
+			const target = hitTest(scene, end, 8 / camera.z)
+			const records = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+			const created = createArrow(current.start, end, current.sourceId, target?.type !== 'arrow' ? target?.id : undefined, pageId, records)
+			editor.run(() => editor.store.put([created.shape, ...created.bindings]))
+			editor.selection.select([created.shape.id])
+			editor.setCurrentTool('select')
+			editor.setCursor('default')
 			release(event)
 			return
 		}
@@ -303,6 +414,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'h') {
 				editor.setCurrentTool('hand')
 				editor.setCursor('grab')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'a' && !event.shiftKey) {
+				editor.setCurrentTool('arrow')
+				editor.setCursor('crosshair')
 			} else if (event.key === 'Escape') {
 				editor.selection.clear()
 				setMarquee(null)

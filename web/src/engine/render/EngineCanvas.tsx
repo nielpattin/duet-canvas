@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
-import { getShapeUtil, shapeBounds } from './shapeUtils.tsx'
+import { arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
 
 export function EngineCanvas({
@@ -47,11 +47,19 @@ export function EngineCanvas({
 	const rotationPoint = selectionBox
 		? { x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y - 24 / camera.z }
 		: null
+	const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
+	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
+	const arrowMiddle = arrow
+		? arrow.points.length > 2
+			? arrow.points[Math.floor(arrow.points.length / 2)]
+			: { x: (arrow.start.x + arrow.end.x) / 2, y: (arrow.start.y + arrow.end.y) / 2 }
+		: null
 
 	return (
 		<div
 			className="engine-canvas"
 			data-selected-ids={selectedIds.join(',')}
+			data-selected-types={selectedIds.map((id) => scene.byId.get(id)?.type ?? '').join(',')}
 			data-camera-z={camera.z}
 			data-selected-rotation={selectedRotation ?? 0}
 			data-camera-x={camera.x}
@@ -143,6 +151,13 @@ export function EngineCanvas({
 							stroke="#4263eb"
 							strokeWidth={selectionStroke}
 						/>
+					)}
+					{arrow && (
+						<g>
+							<circle data-arrow-start cx={arrow.start.x} cy={arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							<circle data-arrow-end cx={arrow.end.x} cy={arrow.end.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							{arrowMiddle && <circle data-arrow-middle cx={arrowMiddle.x} cy={arrowMiddle.y} r={5 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />}
+						</g>
 					)}
 				</g>
 			</svg>

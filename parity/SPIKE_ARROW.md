@@ -67,3 +67,26 @@ the arrow; it must not be used as terminal geometry.
   Phase 5 work, not a blocker.
 - Re-capture this DOM when the seed or tldraw version changes; the offsets are
   visual constants, not record fields.
+
+
+## Arc geometry measured from the reference
+
+A curve arrow between the rectangle `(80,90,240,150)` and the ellipse
+`(420,90,240,150)` with `bend: 68` paints this live DOM path:
+
+```text
+M 320 227.8757
+C 360.5521 236.2759 402.567 234.3239 442.1655 222.1998
+```
+
+The route is a circle through the two shape centres and a middle point
+`(370, 233)`: centre `(370, -13.5)`, radius `246.5`. The circle meets the
+rectangle edge at `(320, 227.8757)` and the ellipse at `(454.94, 217.90)`;
+the arrowhead tip is trimmed `13.5` px along the arc to
+`(442.1655, 222.1998)`. `bend` is the signed offset of the middle point from
+the chord midpoint, not a Bezier control offset. `parity/engine.spec.ts` and
+`web/test/engine/arrow.test.ts` lock those numbers.
+
+The engine fixture now includes a bound arc below the regression crop and a
+query-only head/route matrix (`/engine.html?arrows=1`). Evidence:
+`parity/spikes/engine-arc.png`, `parity/spikes/engine-arrows.png`.
