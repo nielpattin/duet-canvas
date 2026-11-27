@@ -17,7 +17,7 @@ import { cloneShapes } from './clipboard.ts'
 import { createArrow } from './arrow.ts'
 import { createMarkRecords } from './marks.ts'
 import { getIndexAbove } from '@tldraw/utils'
-import { createDrawShape, createFrameShape, createLineShape, updateFreehand, updateLine } from './tools.ts'
+import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
 import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
@@ -285,6 +285,15 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		const point = pagePoint(event)
+		if (tool === 'note' || tool === 'text' || tool.startsWith('geo:')) {
+			const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+			const created = tool === 'note' ? createNoteShape(point, pageId, index) : tool === 'text' ? createTextShape(point, pageId, index) : createGeoShape(point, pageId, index, tool.slice(4))
+			editor.run(() => editor.store.put([created]))
+			editor.selection.select([created.id])
+			if (tool === 'note' || tool === 'text') setEditingId(created.id)
+			endTool()
+			return
+		}
 		if (tool === 'draw' || tool === 'highlight' || tool === 'line' || tool === 'frame' || tool === 'eraser' || tool === 'laser') {
 			const before = snapshotStore()
 			if (tool === 'eraser') {
@@ -664,6 +673,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'a' && !event.shiftKey) {
 				editor.setCurrentTool('arrow')
 				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 't') {
+				editor.setCurrentTool('text')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'n') {
+				editor.setCurrentTool('note')
+				editor.setCursor('crosshair')
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'd') {
 				editor.setCurrentTool('draw')
 				editor.setCursor('crosshair')
@@ -744,10 +759,17 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }))
 		}
 		window.addEventListener('keydown', onKeyDown)
+		const onAddImage = (event: Event) => {
+			const file = (event as CustomEvent<File>).detail
+			const camera = editor.camera.get()
+			if (file) void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }))
+		}
+		window.addEventListener('duet-add-image', onAddImage)
 		window.addEventListener('paste', onPaste)
 		return () => {
 			window.removeEventListener('keydown', onKeyDown)
 			window.removeEventListener('paste', onPaste)
+			window.removeEventListener('duet-add-image', onAddImage)
 		}
 	})
 

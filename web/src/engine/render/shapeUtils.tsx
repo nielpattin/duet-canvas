@@ -12,6 +12,7 @@ export interface RenderContext {
 	byId: Map<string, TLShape>
 	bindings: TLBinding[]
 	assets: Map<string, TLAsset>
+	theme?: 'light' | 'dark'
 }
 
 export const COLORS: Record<string, string> = {
@@ -63,6 +64,29 @@ const SOLID_FILL: Record<string, string> = {
 	white: '#ffffff',
 }
 const SEMI_FILL = '#fcfffe'
+const DARK_NOTE_FILL: Record<string, string> = {
+	yellow: '#57440f',
+	orange: '#5a3714',
+	green: '#224a2c',
+	blue: '#1d3a4d',
+	red: '#4a2626',
+	'light-red': '#3d3d3d',
+	violet: '#392a55',
+	'light-violet': '#2f2350',
+	grey: '#3a3a3a',
+	white: '#2a2a2a',
+}
+function inkColor(ctx: RenderContext, name: string): string {
+	if (ctx.theme === 'dark' && (name === 'black' || name === 'grey')) return '#f1f3f5'
+	return COLORS[name] ?? '#1d1d1d'
+}
+function strokeColor(ctx: RenderContext, name: string): string {
+	if (ctx.theme === 'dark' && (name === 'black' || name === 'grey')) return '#adb5bd'
+	return COLORS[name] ?? '#1d1d1d'
+}
+function noteFillColor(ctx: RenderContext, name: string): string {
+	return (ctx.theme === 'dark' ? DARK_NOTE_FILL[name] : NOTE_FILL[name]) ?? (ctx.theme === 'dark' ? '#3d3d3d' : '#fed49a')
+}
 const NOTE_FONT = 22
 const NOTE_LINE = 30
 const NOTE_SIZE = 200
@@ -177,14 +201,16 @@ class GeoUtil extends ShapeUtil {
 		const w = Number(props.w ?? 0)
 		const h = Number(props.h ?? 0)
 		const colorName = String(props.color ?? 'black')
-		const color = COLORS[colorName] ?? COLORS.black
+		const color = strokeColor(ctx, colorName)
 		const fillMode = String(props.fill ?? 'none')
 		const fill =
 			fillMode === 'none'
 				? 'none'
-				: fillMode === 'solid'
-					? (SOLID_FILL[colorName] ?? '#ffffff')
-					: SEMI_FILL
+				: ctx.theme === 'dark'
+					? (colorName === 'light-violet' || colorName === 'violet' ? '#2f2350' : '#141414')
+					: fillMode === 'solid'
+						? (SOLID_FILL[colorName] ?? '#ffffff')
+						: SEMI_FILL
 		const common = { fill, stroke: color, strokeWidth: 2, strokeDasharray: props.dash === 'dashed' ? '6 6' : undefined }
 		const geo = String(props.geo ?? 'rectangle')
 		let geometry: ReactNode
@@ -255,7 +281,7 @@ class GeoUtil extends ShapeUtil {
 			fontFamily: fontOf(props),
 			fontSize: size,
 			lineHeight: `${Math.round(size * (30 / 22))}px`,
-			color: COLORS[String(props.labelColor ?? 'black')] ?? COLORS.black,
+			color: inkColor(ctx, String(props.labelColor ?? 'black')),
 			whiteSpace: 'pre-wrap',
 			overflowWrap: 'break-word',
 			transform: `rotate(${abs.rotation}rad)`,
@@ -290,7 +316,7 @@ class NoteUtil extends ShapeUtil {
 			height,
 			padding: 16,
 			boxSizing: 'border-box',
-			background: NOTE_FILL[String(props.color ?? 'yellow')] ?? NOTE_FILL.yellow,
+			background: noteFillColor(ctx, String(props.color ?? 'yellow')),
 			boxShadow:
 				'0 4.49273px 5px -5px rgba(15, 23, 31, 0.6), 0 7.55087px 9.55087px -7.0436px rgba(15, 23, 31, 0.35), inset 0 48px 10px -10px rgba(15, 23, 44, 0.03)',
 			display: 'flex',
@@ -301,7 +327,7 @@ class NoteUtil extends ShapeUtil {
 			fontWeight: 500,
 			fontSize: NOTE_FONT,
 			lineHeight: `${NOTE_LINE}px`,
-			color: COLORS[String(props.labelColor ?? 'black')] ?? COLORS.black,
+			color: inkColor(ctx, String(props.labelColor ?? 'black')),
 			whiteSpace: 'pre-wrap',
 			overflowWrap: 'break-word',
 			transform: `rotate(${abs.rotation}rad)`,
@@ -341,7 +367,7 @@ class TextUtil extends ShapeUtil {
 			fontSize: textSizeOf(props),
 			fontWeight: props.font === 'draw' ? 500 : 400,
 			lineHeight: `${Math.round(textSizeOf(props) * (4 / 3))}px`,
-			color: COLORS[String(props.color ?? 'black')] ?? COLORS.black,
+			color: inkColor(ctx, String(props.color ?? 'black')),
 			textAlign: (String(props.textAlign ?? 'start') as CSSProperties['textAlign']) ?? 'start',
 			whiteSpace: 'pre-wrap',
 			overflowWrap: 'break-word',
@@ -398,7 +424,7 @@ class MediaCardUtil extends ShapeUtil {
 						gap: 6,
 						fontFamily: "'IBM Plex Sans', sans-serif",
 						fontSize: 15,
-						color: '#1d1d1d',
+						color: ctx.theme === 'dark' ? '#f1f3f5' : '#1d1d1d',
 						overflow: 'hidden',
 						textOverflow: 'ellipsis',
 						whiteSpace: 'nowrap',
@@ -486,7 +512,7 @@ class FrameUtil extends ShapeUtil {
 		const props = propsOf(shape)
 		const w = Number(props.w ?? 0)
 		const h = Number(props.h ?? 0)
-		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
+		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y})`}>
 				<rect width={w} height={h} rx={4} ry={4} fill="none" stroke={color} strokeWidth={1.5} />
@@ -557,7 +583,7 @@ class LineUtil extends ShapeUtil {
 		const points = this.points(shape)
 		if (points.length < 2) return null
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
-		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
+		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		const width = props.size === 's' ? 1.5 : props.size === 'l' ? 3.5 : 2
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
@@ -600,7 +626,7 @@ class HighlightUtil extends ShapeUtil {
 		const points = this.points(shape)
 		if (points.length < 2) return null
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
-		const color = COLORS[String(props.color ?? 'yellow')] ?? COLORS.yellow
+		const color = ctx.theme === 'dark' ? '#f5d90a' : (COLORS[String(props.color ?? 'yellow')] ?? COLORS.yellow)
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
 				<path d={d} fill="none" stroke={color} strokeWidth={18} strokeLinecap="round" strokeLinejoin="round" opacity={0.35} />
@@ -873,7 +899,9 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 	const end = arrowEndpoint(target!, endBinding, targetCenter, sourceCenter, headEnd !== 'none', ctx)
 	if (kind === 'elbow' && Math.abs(end.y - start.y) > 1) {
 		const fraction = Math.min(1, Math.max(0, Number(props.elbowMidPoint ?? 0.5)))
-		const midX = start.x + (end.x - start.x) * fraction
+		const sourceEdge = source && startBinding ? bindingAnchor(source, startBinding, targetCenter, ctx) : sourceCenter
+		const targetEdge = target && endBinding ? bindingAnchor(target, endBinding, sourceCenter, ctx) : targetCenter
+		const midX = sourceEdge.x + (targetEdge.x - sourceEdge.x) * fraction
 		return { start, end, elbow: true, control: null, points: [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end] }
 	}
 	return { start, end, elbow: false, control: null, points: [start, end] }
@@ -990,7 +1018,7 @@ class ArrowUtil extends ShapeUtil {
 			: geometry.points.length > 2
 				? `M ${geometry.points.map((point) => `${point.x} ${point.y}`).join(' L ')}`
 				: `M ${geometry.start.x} ${geometry.start.y} L ${geometry.end.x} ${geometry.end.y}`
-		const color = COLORS[String(props.color ?? 'black')] ?? '#1d1d1d'
+		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		const strokeWidth = arrowStrokeWidth(props)
 		const dashArray = props.dash === 'dashed' ? '6 6' : undefined
 		const startFrom = geometry.control ?? geometry.points[1] ?? geometry.end
@@ -1027,7 +1055,7 @@ class ArrowUtil extends ShapeUtil {
 					fontSize: 20,
 					lineHeight: '27px',
 					textAlign: 'center',
-					color: COLORS[String(props.labelColor ?? 'black')] ?? COLORS.black,
+					color: inkColor(ctx, String(props.labelColor ?? 'black')),
 					textShadow:
 						'0 -1px 0 #f9fafb, 0 1px 0 #f9fafb, -1px -1px 0 #f9fafb, 1px -1px 0 #f9fafb, 1px 1px 0 #f9fafb, -1px 1px 0 #f9fafb',
 					whiteSpace: 'normal',

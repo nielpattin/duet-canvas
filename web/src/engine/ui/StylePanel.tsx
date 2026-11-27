@@ -16,6 +16,7 @@ const COLORS: Array<[string, string]> = [
 
 export function StylePanel({ editor }: { editor: CanvasEditor }) {
 	const selectedIds = useValue(editor.selection.selectedIds)
+	const scheme = useValue(editor.colorScheme)
 	const records = useValue('style-panel-records', () => editor.store.allRecords(), [editor.store, editor])
 	const shapes = selectedIds
 		.map((id) => records.find((record) => record.typeName === 'shape' && record.id === id) as TLShape | undefined)
@@ -23,6 +24,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 	if (shapes.length === 0) return null
 	const first = shapes[0]!
 	const props = first.props as Record<string, unknown>
+	const dark = scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
 	const apply = (key: string, value: string) => {
 		editor.run(() => {
 			editor.store.put(
@@ -54,6 +56,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 	return (
 		<div
 			data-style-panel
+			data-dark={dark}
 			onPointerDown={(event) => event.stopPropagation()}
 			onPointerUp={(event) => event.stopPropagation()}
 			onContextMenu={(event) => event.stopPropagation()}

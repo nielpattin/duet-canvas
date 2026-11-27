@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import type { TLShape } from '@tldraw/tlschema'
 import type { CanvasEditor } from '../editor.ts'
@@ -18,6 +18,12 @@ const TOOLS: Array<[string, string, string]> = [
 	['highlight', 'Highlight', 'M4 17l2-2 8-8 2 2-8 8z M12 5l2 2'],
 	['frame', 'Frame', 'M4 6h12v10H4z M7 6V4h7v2'],
 	['laser', 'Laser', 'M4 16c3-6 7-9 12-9 M15 5l2 2-2 2'],
+	['text', 'Text', 'M4 4h12M10 4v12M7 16h6'],
+	['note', 'Note', 'M5 4h8l3 3v9H5z M13 4v3h3'],
+	['image', 'Image', 'M4 5h12v10H4z M4 12l3-3 3 3 2-2 4 5 M13 8a1 1 0 100-2 1 1 0 000 2'],
+	['geo:rectangle', 'Rectangle', 'M4 5h12v10H4z'],
+	['geo:ellipse', 'Ellipse', 'M10 5c4 0 7 2.2 7 5s-3 5-7 5-7-2.2-7-5 3-5 7-5z'],
+	['geo:diamond', 'Diamond', 'M10 4l6 6-6 6-6-6z'],
 ]
 
 export function EngineChrome({ editor }: { editor: CanvasEditor }) {
@@ -25,18 +31,24 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const pageId = useValue(editor.currentPageId)
 	const camera = useValue(editor.camera)
 	const scheme = useValue(editor.colorScheme)
+	const dark = scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
 	const locked = useValue(editor.isToolLocked)
 	const selection = useValue(editor.selection.selectedIds)
 	const records = useValue('chrome-records', () => editor.store.allRecords(), [editor.store, editor])
 	const [menu, setMenu] = useState(false)
 	const [help, setHelp] = useState(false)
 	const [toast, setToast] = useState<string | null>(null)
+	const fileInput = useRef<HTMLInputElement | null>(null)
 	const pages = sortedPages(editor.store)
 	const shapes = records.filter((record): record is TLShape => record.typeName === 'shape')
 	const openMarks = shapes.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open')
 	const markCount = openMarks.length
 	const itemCount = shapes.length
 	const setTool = (next: string) => {
+		if (next === 'image') {
+			fileInput.current?.click()
+			return
+		}
 		editor.setCurrentTool(next)
 		editor.setCursor(next === 'select' ? 'default' : next === 'hand' ? 'grab' : 'crosshair')
 	}
@@ -80,7 +92,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	}
 	return (
 		<>
-			<div data-engine-topbar onPointerDown={(event) => event.stopPropagation()} style={chromeBar({ left: 12, top: 10 })}>
+			<div data-engine-topbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={chromeBar({ left: 12, top: 10 })}>
 				<button onClick={() => setMenu((value) => !value)} title="Menu" aria-label="Menu" style={iconButton}>☰</button>
 				<select
 					value={pageId}
@@ -99,25 +111,25 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 					<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="4" y="4" width="9" height="9" rx="1" /><path d="M7 7h9v9H7z" /></svg>
 				</button>
 			</div>
-			<div data-engine-status onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8, alignItems: 'center', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }}>
+			<div data-engine-status data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8, alignItems: 'center', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }}>
 				<span data-open-marks={markCount} onClick={() => { const mark = openMarks[0]; if (!mark) return; editor.selection.select([mark.id]); const box = { x: mark.x, y: mark.y, w: 200, h: 200 }; const current = editor.camera.get(); editor.camera.set({ ...current, x: box.x + box.w / 2 - window.innerWidth / 2, y: box.y + box.h / 2 - window.innerHeight / 2 }) }} style={{ ...pill, borderColor: markCount > 0 ? '#e0457b' : '#e5e7eb', color: markCount > 0 ? '#e0457b' : '#1d1d1d' }}>{itemCount} items · {markCount} open marks</span>
 				<ChatToggle />
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
-			<div data-engine-toolbar onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
+			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
 				{TOOLS.map(([id, label, path]) => (
-					<button key={id} data-tool={id} title={label} aria-label={label} onClick={() => setTool(id)} style={{ ...toolButton, background: tool === id ? '#e7f5ff' : 'transparent', color: tool === id ? '#1c7ed6' : '#495057' }}>
+					<button key={id} data-tool={id} title={label} aria-label={label} onClick={() => setTool(id)} style={{ ...toolButton, background: tool === id ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: tool === id ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
 						<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
 					</button>
 				))}
 			</div>
-			<div data-engine-zoom onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({}), left: 12, bottom: 14, top: undefined }}>
+			<div data-engine-zoom data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({}), left: 12, bottom: 14, top: undefined }}>
 				<button onClick={() => zoom(1 / 1.2)} title="Zoom out" aria-label="Zoom out" style={iconButton}>−</button>
 				<button onClick={() => editor.camera.set({ x: 0, y: 0, z: 1 })} title="Reset zoom" style={{ ...iconButton, minWidth: 48 }}>{Math.round(camera.z * 100)}%</button>
 				<button onClick={() => zoom(1.2)} title="Zoom in" aria-label="Zoom in" style={iconButton}>+</button>
 			</div>
 			{menu && (
-				<div data-engine-menu onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '5px' }), top: 48, left: 12, display: 'grid', gap: 2, minWidth: 190 }}>
+				<div data-engine-menu data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '5px' }), top: 48, left: 12, display: 'grid', gap: 2, minWidth: 190 }}>
 					<button onClick={newPage} style={menuButton}>New page</button>
 					<button onClick={() => setTheme('light')} style={menuButton}>Light theme {scheme === 'light' ? '✓' : ''}</button>
 					<button onClick={() => setTheme('dark')} style={menuButton}>Dark theme {scheme === 'dark' ? '✓' : ''}</button>
@@ -128,7 +140,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				</div>
 			)}
 			{help && (
-				<div data-engine-help onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,31,0.25)', display: 'grid', placeItems: 'center', zIndex: 20 }} onClick={() => setHelp(false)}>
+				<div data-engine-help data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,31,0.25)', display: 'grid', placeItems: 'center', zIndex: 20 }} onClick={() => setHelp(false)}>
 					<div onClick={(event) => event.stopPropagation()} style={{ ...chromeBar({}), position: 'relative', display: 'grid', gap: 8, width: 330, padding: 18 }}>
 						<strong style={{ font: '600 15px IBM Plex Sans, sans-serif' }}>Keyboard shortcuts</strong>
 						{[
@@ -144,7 +156,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 					</div>
 				</div>
 			)}
-			{toast && <div data-engine-toast onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', bottom: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 9, ...pill, cursor: 'default' }}>{toast}</div>}
+			{toast && <div data-engine-toast data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', bottom: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 9, ...pill, cursor: 'default' }}>{toast}</div>}
 		</>
 	)
 }

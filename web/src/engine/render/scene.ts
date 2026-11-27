@@ -54,6 +54,6 @@ export function buildScene(records: Array<{ typeName: string }>, pageId: string)
 	}
 }
 
-export function sceneContext(scene: Scene): RenderContext {
-	return { byId: scene.byId, bindings: scene.bindings, assets: scene.assets }
+export function sceneContext(scene: Scene, theme: 'light' | 'dark' = 'light'): RenderContext {
+	return { byId: scene.byId, bindings: scene.bindings, assets: scene.assets, theme }
 }

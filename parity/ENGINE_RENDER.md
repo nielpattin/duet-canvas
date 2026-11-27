@@ -15,7 +15,7 @@ with a camera, culls off-screen shapes and uses HTML for text.
 
 The first store-driven pass measured 12.23 / 10.73% / 9.66%; label wrapping,
 reference fills, rounded corners and the grid phase moved it down; the current gate
-is 5.35 / 7.37% / 3.83%. The remaining
+is 5.31 / 7.35% / 3.81%. The remaining
 gap is mostly typography, arrow labels and the absent app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
@@ -39,8 +39,8 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
   handle drags update/remove those bindings.
 - The arrow tool (`a`), endpoint handles, middle bend handle, and a query-only
   head/route matrix at `/engine.html?arrows=1`.
-- Draw (`d`), line (`l`), highlight (`g`), eraser (`e`), laser (`k`) and
-  frame (`f`) tools; extra geo styles share the same geometry path.
+- Draw (`d`), line (`l`), highlight (`g`), eraser (`e`), laser (`k`), frame (`f`),
+  text (`t`), note (`n`), image and extra geo tools.
 - A selection style panel applies colour, fill, dash and size to the selection;
   TipTap supplies bold/italic/underline rich-text commands while editing.
 - Draw segments decoded through the MIT `b64Vecs` data layer.
@@ -51,8 +51,8 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 `/engine-app.html` and the fixture mount a compact chrome: page picker, undo/redo,
 delete/duplicate, item and mark counts, Agent chat button, tool bar, zoom
 controls, tool lock, light/dark/system selection, and the style panel. The canvas
-theme switches its paper and grid; renderer label palettes and the chrome's own
-dark palette are still light-only. Evidence: `parity/spikes/engine-chrome.png`.
+theme switches the paper, grid, shape fills, note fills, labels and chrome
+surfaces. Evidence: `parity/spikes/engine-chrome.png`, `parity/spikes/engine-dark.png`.
 
 Marks can be created from the selection (`Ctrl+M`), producing the pink note,
 dashed region, link arrow and ask badge; open marks colour the status pill and

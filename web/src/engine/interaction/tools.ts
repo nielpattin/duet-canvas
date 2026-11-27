@@ -72,3 +72,40 @@ export function createFrameShape(point: Point, pageId: string, index: IndexKey):
 		props: { w: 1, h: 1, name: 'Frame', color: 'black' },
 	} as unknown as TLShape
 }
+
+const emptyRichText = { type: 'doc', content: [{ type: 'paragraph' }] }
+
+export function createNoteShape(point: Point, pageId: string, index: IndexKey): TLShape {
+	return {
+		...base(pageId, index),
+		x: point.x - 100,
+		y: point.y - 100,
+		type: 'note',
+		props: {
+			color: 'yellow', labelColor: 'black', size: 'm', font: 'draw', fontSizeAdjustment: null, align: 'middle', verticalAlign: 'middle', growY: 0, url: '',
+			richText: emptyRichText, scale: 1, textLastEditedBy: null,
+		},
+	} as unknown as TLShape
+}
+
+export function createTextShape(point: Point, pageId: string, index: IndexKey): TLShape {
+	return {
+		...base(pageId, index),
+		x: point.x - 150,
+		y: point.y - 24,
+		type: 'text',
+		props: { color: 'black', size: 'm', font: 'sans', textAlign: 'start', w: 300, richText: emptyRichText, scale: 1, autoSize: false },
+	} as unknown as TLShape
+}
+
+export function createGeoShape(point: Point, pageId: string, index: IndexKey, geo: string): TLShape {
+	return {
+		...base(pageId, index),
+		x: point.x - 80,
+		y: point.y - 50,
+		type: 'geo',
+		props: {
+			geo, dash: 'draw', url: '', w: 160, h: 100, growY: 0, scale: 1, flipX: false, flipY: false, labelColor: 'black', color: 'blue', fill: 'none', size: 'm', font: 'draw', align: 'middle', verticalAlign: 'middle', richText: emptyRichText,
+		},
+	} as unknown as TLShape
+}

@@ -31,3 +31,31 @@
 	background-image: radial-gradient(circle, #2b2b2b 0.8px, transparent 0.9px);
 }
 
+
+[data-dark='true'][data-engine-topbar],
+[data-dark='true'][data-engine-status] > *,
+[data-dark='true'][data-engine-toolbar],
+[data-dark='true'][data-engine-zoom],
+[data-dark='true'][data-engine-menu],
+[data-dark='true'][data-style-panel] {
+	background: #1f1f1f !important;
+	border-color: #343a40 !important;
+	color: #f1f3f5 !important;
+}
+[data-dark='true'][data-engine-topbar] button,
+[data-dark='true'][data-engine-topbar] select,
+[data-dark='true'][data-engine-status] button,
+[data-dark='true'][data-engine-menu] button,
+[data-dark='true'][data-style-panel] button {
+	color: #f1f3f5 !important;
+}
+[data-dark='true'][data-style-panel] [data-style] {
+	background: #2b2b2b !important;
+	border-color: #495057 !important;
+}
+[data-dark='true'][data-engine-help] > div,
+[data-dark='true'][data-engine-toast] {
+	background: #1f1f1f !important;
+	border-color: #343a40 !important;
+	color: #f1f3f5 !important;
+}
