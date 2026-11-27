@@ -9,13 +9,13 @@ with a camera, culls off-screen shapes and uses HTML for text.
 - Fixture: `web/src/engine/spike/fixture.json`, page camera `(0, 0, 1)`.
 - Viewport: `1700 x 900`.
 - Comparison crop: `(60, 60, 700, 450)` of the reference app and the engine.
-- `mean abs error`: **12.25 / 255**
-- pixels over 16 delta: **12.55%**
-- pixels over 32 delta: **9.37%**
+- `mean abs error`: **12.23 / 255**
+- pixels over 16 delta: **10.73%**
+- pixels over 32 delta: **9.66%**
 
 The previous SVG-only spike measured 22.19% over 16 delta. The remaining gap is
-mostly typography weight/scale, arrow stroke and elbow rounding, grid phase and
-the absent app chrome.
+mostly typography weight/scale, arrow label placement, grid density and the
+absent app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.

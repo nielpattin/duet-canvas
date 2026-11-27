@@ -61,7 +61,15 @@ export function EngineCanvas({
 
 	const transform = `translate(${-camera.x * camera.z}px, ${-camera.y * camera.z}px) scale(${camera.z})`
 	return (
-		<div className="engine-canvas" style={{ width, height }}>
+		<div
+			className="engine-canvas"
+			style={{
+				width,
+				height,
+				backgroundSize: `${10 * camera.z}px ${10 * camera.z}px`,
+				backgroundPosition: `${-camera.x * camera.z - 2}px ${-camera.y * camera.z - 2}px`,
+			}}
+		>
 			<svg className="engine-svg" width={width} height={height}>
 				<g transform={`translate(${-camera.x * camera.z} ${-camera.y * camera.z}) scale(${camera.z})`}>
 					{visible.map((shape) => {

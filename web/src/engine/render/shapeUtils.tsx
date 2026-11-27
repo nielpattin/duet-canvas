@@ -150,7 +150,7 @@ class GeoUtil extends ShapeUtil {
 		if (geo === 'ellipse') geometry = <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
 		else if (geo === 'diamond') geometry = <polygon points={`${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`} {...common} />
 		else if (geo === 'triangle') geometry = <polygon points={`${w / 2},0 ${w},${h} 0,${h}`} {...common} />
-		else geometry = <rect width={w} height={h} {...common} />
+		else geometry = <rect width={w} height={h} rx={7} ry={7} {...common} />
 		return (
 			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`}>
 				{geometry}
@@ -437,6 +437,30 @@ function arrowEndpoints(shape: TLShape, ctx: RenderContext): { start: Point; end
 	return { start, end, elbow: props.kind === 'elbow' && Math.abs(end.y - start.y) > 1 }
 }
 
+
+function roundedPolyline(points: Point[], radius: number): string {
+	if (points.length < 2) return ''
+	let path = `M ${points[0]!.x} ${points[0]!.y}`
+	for (let i = 1; i < points.length - 1; i++) {
+		const previous = points[i - 1]!
+		const current = points[i]!
+		const next = points[i + 1]!
+		const inLength = Math.hypot(current.x - previous.x, current.y - previous.y) || 1
+		const outLength = Math.hypot(next.x - current.x, next.y - current.y) || 1
+		const before = {
+			x: current.x - ((current.x - previous.x) / inLength) * Math.min(radius, inLength / 2),
+			y: current.y - ((current.y - previous.y) / inLength) * Math.min(radius, inLength / 2),
+		}
+		const after = {
+			x: current.x + ((next.x - current.x) / outLength) * Math.min(radius, outLength / 2),
+			y: current.y + ((next.y - current.y) / outLength) * Math.min(radius, outLength / 2),
+		}
+		path += ` L ${before.x} ${before.y} Q ${current.x} ${current.y} ${after.x} ${after.y}`
+	}
+	const last = points[points.length - 1]!
+	return `${path} L ${last.x} ${last.y}`
+}
+
 class ArrowUtil extends ShapeUtil {
 	readonly type = 'arrow'
 
@@ -452,14 +476,22 @@ class ArrowUtil extends ShapeUtil {
 		const { start, end, elbow } = arrowEndpoints(shape, ctx)
 		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
 		const path = elbow
-			? `M ${start.x} ${start.y} L ${mid.x} ${start.y} L ${mid.x} ${end.y} L ${end.x} ${end.y}`
+			? roundedPolyline(
+					[
+						start,
+						{ x: mid.x, y: start.y },
+						{ x: mid.x, y: end.y },
+						end,
+					],
+					7
+				)
 			: `M ${start.x} ${start.y} L ${end.x} ${end.y}`
 		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
 		const head = arrowheadPath(end, elbow ? { x: mid.x, y: end.y } : start)
 		return (
 			<g key={shape.id}>
-				<path d={path} fill="none" stroke={color} strokeWidth={2} />
-				{props.arrowheadEnd !== 'none' && <path d={head} fill="none" stroke={color} strokeWidth={2} />}
+				<path d={path} fill="none" stroke={color} strokeWidth={3.5} />
+				{props.arrowheadEnd !== 'none' && <path d={head} fill="none" stroke={color} strokeWidth={3.5} />}
 			</g>
 		)
 	}
@@ -476,19 +508,30 @@ class ArrowUtil extends ShapeUtil {
 				style={{
 					position: 'absolute',
 					left: mid.x,
-					top: mid.y - 8,
-					transform: 'translate(-50%, -100%)',
+					top: mid.y,
+					width: 64,
+					transform: 'translate(-50%, -50%)',
 					fontFamily: "'Shantell Sans', cursive",
 					fontWeight: 500,
-					fontSize: 18,
-					lineHeight: '24px',
+					fontSize: 20,
+					lineHeight: '27px',
+					textAlign: 'center',
 					color: COLORS[String(props.labelColor ?? 'black')] ?? COLORS.black,
-					textShadow: '0 0 3px #f9fafb, 0 0 3px #f9fafb, 0 0 3px #f9fafb',
-					whiteSpace: 'nowrap',
+					textShadow:
+						'0 -1px 0 #f9fafb, 0 1px 0 #f9fafb, -1px -1px 0 #f9fafb, 1px -1px 0 #f9fafb, 1px 1px 0 #f9fafb, -1px 1px 0 #f9fafb',
+					whiteSpace: 'normal',
 					pointerEvents: 'none',
 				}}
 			>
-				{text}
+				{text.length > 6 ? (
+					<>
+						{text.slice(0, 6)}
+						<wbr />
+						{text.slice(6)}
+					</>
+				) : (
+					text
+				)}
 			</div>
 		)
 	}
