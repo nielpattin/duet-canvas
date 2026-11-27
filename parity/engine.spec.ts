@@ -62,6 +62,33 @@ test('engine fixture stays within the measured canvas drift', async ({ page }) =
 })
 
 
+test('the style panel applies a colour to the selection', async ({ page }) => {
+	await page.goto('/engine.html')
+	await page.waitForTimeout(300)
+	await page.mouse.click(200, 150)
+	const panel = page.locator('[data-style-panel]')
+	await expect(panel).toBeVisible()
+	await panel.locator('[data-style-color="red"]').click()
+	await page.mouse.click(1600, 40)
+	await expect(page.locator('.engine-canvas svg rect[stroke="#e03131"]')).not.toHaveCount(0)
+	await page.keyboard.press('Control+z')
+})
+
+test('draw, line and highlight tools create selected shapes', async ({ page }) => {
+	await page.goto('/engine.html')
+	await page.waitForTimeout(300)
+	const root = page.locator('.engine-canvas').first()
+	for (const [tool, type] of [['d', 'draw'], ['l', 'line'], ['g', 'highlight']] as const) {
+		await page.keyboard.press(tool)
+		await page.mouse.move(700, 100)
+		await page.mouse.down()
+		await page.mouse.move(760, 160, { steps: 4 })
+		await page.mouse.up()
+		await expect(root).toHaveAttribute('data-selected-types', type)
+		await page.keyboard.press('Control+z')
+	}
+})
+
 test('arrow tool creates a bound arrow with terminal handles', async ({ page }) => {
 	await page.goto('/engine.html')
 	await page.waitForTimeout(300)

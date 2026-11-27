@@ -184,10 +184,40 @@ class GeoUtil extends ShapeUtil {
 		const common = { fill, stroke: color, strokeWidth: 2 }
 		const geo = String(props.geo ?? 'rectangle')
 		let geometry: ReactNode
-		if (geo === 'ellipse') geometry = <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
-		else if (geo === 'diamond') geometry = <polygon points={`${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`} {...common} />
+		const points = (list: Array<[number, number]>) => list.map(([x, y]) => `${x * w},${y * h}`).join(' ')
+		if (geo === 'ellipse' || geo === 'oval') geometry = <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
+		else if (geo === 'diamond' || geo === 'rhombus') geometry = <polygon points={`${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`} {...common} />
 		else if (geo === 'triangle') geometry = <polygon points={`${w / 2},0 ${w},${h} 0,${h}`} {...common} />
-		else geometry = <rect width={w} height={h} rx={7} ry={7} {...common} />
+		else if (geo === 'trapezoid') geometry = <polygon points={points([[0.25, 0], [0.75, 0], [1, 1], [0, 1]])} {...common} />
+		else if (geo === 'hexagon') geometry = <polygon points={points([[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]])} {...common} />
+		else if (geo === 'octagon') geometry = <polygon points={points([[0.3, 0], [0.7, 0], [1, 0.3], [1, 0.7], [0.7, 1], [0.3, 1], [0, 0.7], [0, 0.3]])} {...common} />
+		else if (geo === 'star') {
+			const star: Array<[number, number]> = []
+			for (let i = 0; i < 10; i++) {
+				const angle = -Math.PI / 2 + (i * Math.PI) / 5
+				const radius = i % 2 === 0 ? 0.5 : 0.25
+				star.push([0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius])
+			}
+			geometry = <polygon points={points(star)} {...common} />
+		} else if (geo === 'x-box') {
+			geometry = (
+				<g>
+					<rect width={w} height={h} rx={7} ry={7} {...common} />
+					<path d={`M 0 0 L ${w} ${h} M ${w} 0 L 0 ${h}`} stroke={color} strokeWidth={2} />
+				</g>
+			)
+		} else if (geo === 'check-box') {
+			geometry = (
+				<g>
+					<rect width={w} height={h} rx={7} ry={7} {...common} />
+					<path d={`M ${w * 0.2} ${h * 0.5} L ${w * 0.42} ${h * 0.72} L ${w * 0.8} ${h * 0.28}`} fill="none" stroke={color} strokeWidth={2.5} />
+				</g>
+			)
+		} else if (geo === 'arrow-right' || geo === 'arrow-left' || geo === 'arrow-up' || geo === 'arrow-down') {
+			const right: Array<[number, number]> = [[0, 0.25], [0.65, 0.25], [0.65, 0], [1, 0.5], [0.65, 1], [0.65, 0.75], [0, 0.75]]
+			const transform = geo === 'arrow-left' ? `translate(${w} 0) scale(-1 1)` : geo === 'arrow-up' ? `rotate(-90 ${w / 2} ${h / 2})` : geo === 'arrow-down' ? `rotate(90 ${w / 2} ${h / 2})` : undefined
+			geometry = <polygon points={points(right)} transform={transform} {...common} />
+		} else geometry = <rect width={w} height={h} rx={7} ry={7} {...common} />
 		return (
 			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`}>
 				{geometry}

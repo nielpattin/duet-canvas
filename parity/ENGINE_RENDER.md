@@ -39,6 +39,10 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
   handle drags update/remove those bindings.
 - The arrow tool (`a`), endpoint handles, middle bend handle, and a query-only
   head/route matrix at `/engine.html?arrows=1`.
+- Draw (`d`), line (`l`), highlight (`g`), eraser (`e`), laser (`k`) and
+  frame (`f`) tools; extra geo styles share the same geometry path.
+- A selection style panel applies colour, fill, dash and size to the selection;
+  TipTap supplies bold/italic/underline rich-text commands while editing.
 - Draw segments decoded through the MIT `b64Vecs` data layer.
 - Media-card image/video plus caption strip.
 

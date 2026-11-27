@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
-import { boxIntersects, expandBox, uniteBoxes, type Box } from '../model/geometry.ts'
+import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
 import { arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
@@ -12,12 +12,14 @@ export function EngineCanvas({
 	height,
 	marquee,
 	editingId = null,
+	laser,
 }: {
 	editor: CanvasEditor
 	width: number
 	height: number
 	marquee?: Box | null
 	editingId?: string | null
+	laser?: Point[]
 }) {
 	const pageId = useValue(editor.currentPageId)
 	const camera = useValue(editor.camera)
@@ -160,6 +162,9 @@ export function EngineCanvas({
 						</g>
 					)}
 				</g>
+				{laser && laser.length > 1 && (
+					<path d={`M ${laser.map((point) => `${point.x} ${point.y}`).join(' L ')}`} fill="none" stroke="#e03131" strokeWidth={3 / camera.z} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
+				)}
 			</svg>
 		</div>
 	)

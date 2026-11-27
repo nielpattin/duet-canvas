@@ -11,8 +11,10 @@ import { boundsIntersectBox, hitTest } from './hitTest.ts'
 import { getSelectionHandle, selectedShapes, selectionBounds } from './selection.ts'
 import { resizeBox, resizeShapes, rotateShapes, snapOffset, type ResizeHandle } from './transform.ts'
 import { CaptionEditorOverlay, TextEditorOverlay } from './TextEditorOverlay.tsx'
+import { StylePanel } from '../ui/StylePanel.tsx'
 import { cloneShapes } from './clipboard.ts'
 import { createArrow } from './arrow.ts'
+import { createDrawShape, createFrameShape, createLineShape, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
 import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
@@ -41,6 +43,11 @@ type Drag =
 	| { mode: 'arrow'; start: Point; sourceId?: string }
 	| { mode: 'arrow-terminal'; shape: TLShape; terminal: 'start' | 'end'; before: Map<string, TLRecord> }
 	| { mode: 'arrow-bend'; shape: TLShape; before: Map<string, TLRecord> }
+	| { mode: 'freehand'; shape: TLShape; points: Point[]; highlight: boolean; before: Map<string, TLRecord> }
+	| { mode: 'line'; shape: TLShape; start: Point; before: Map<string, TLRecord> }
+	| { mode: 'frame'; shape: TLShape; start: Point; before: Map<string, TLRecord> }
+	| { mode: 'erase'; before: Map<string, TLRecord> }
+	| { mode: 'laser' }
 
 function normalizedBox(a: Point, b: Point): Box {
 	return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
@@ -52,6 +59,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const [marquee, setMarquee] = useState<Box | null>(null)
 	const [editingId, setEditingId] = useState<string | null>(null)
 	const [contextMenu, setContextMenu] = useState<{ x: number; y: number; shapeId: string | null } | null>(null)
+	const [laser, setLaser] = useState<Point[] | null>(null)
 	const clipboard = useRef<TLShape[]>([])
 	const camera = useValue(editor.camera)
 	const pageId = useValue(editor.currentPageId)
@@ -161,6 +169,32 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		const point = pagePoint(event)
+		if (tool === 'draw' || tool === 'highlight' || tool === 'line' || tool === 'frame' || tool === 'eraser' || tool === 'laser') {
+			const before = snapshotStore()
+			if (tool === 'eraser') {
+				drag.current = { mode: 'erase', before }
+			} else if (tool === 'laser') {
+				setLaser([point])
+				drag.current = { mode: 'laser' }
+			} else if (tool === 'frame') {
+				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+				const created = createFrameShape(point, pageId, index)
+				editor.store.put([created])
+				drag.current = { mode: 'frame', shape: created, start: point, before }
+			} else if (tool === 'line') {
+				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+				const created = createLineShape(point, point, pageId, index)
+				editor.store.put([created])
+				drag.current = { mode: 'line', shape: created, start: point, before }
+			} else {
+				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+				const created = createDrawShape([point], pageId, index, tool === 'highlight')
+				editor.store.put([created])
+				drag.current = { mode: 'freehand', shape: created, points: [point], highlight: tool === 'highlight', before }
+			}
+			capture(event)
+			return
+		}
 		if (tool === 'arrow') {
 			const source = hitTest(scene, point, 8 / camera.z)
 			drag.current = { mode: 'arrow', start: point, sourceId: source?.type !== 'arrow' ? source?.id : undefined }
@@ -285,6 +319,42 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'arrow') return
+		if (current.mode === 'freehand') {
+			const point = pagePoint(event)
+			const last = current.points[current.points.length - 1]!
+			if (Math.hypot(point.x - last.x, point.y - last.y) < 1) return
+			current.points.push(point)
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			if (latest) editor.store.put([updateFreehand(latest, current.points, current.highlight)])
+			return
+		}
+		if (current.mode === 'frame') {
+			const point = pagePoint(event)
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			if (latest) {
+				const x = Math.min(current.start.x, point.x)
+				const y = Math.min(current.start.y, point.y)
+				editor.store.put([{ ...latest, x, y, props: { ...(latest.props as object), w: Math.abs(point.x - current.start.x), h: Math.abs(point.y - current.start.y) } } as TLShape])
+			}
+			return
+		}
+		if (current.mode === 'line') {
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			if (latest) editor.store.put([updateLine(latest, pagePoint(event))])
+			return
+		}
+		if (current.mode === 'erase') {
+			const hit = hitTest(scene, pagePoint(event), 8 / camera.z)
+			if (hit && !hit.isLocked) {
+				const bindings = scene.bindings.filter((binding) => binding.fromId === hit.id || binding.toId === hit.id).map((binding) => binding.id)
+				editor.store.remove([hit.id, ...bindings])
+			}
+			return
+		}
+		if (current.mode === 'laser') {
+			setLaser((points) => [...(points ?? []), pagePoint(event)])
+			return
+		}
 		if (current.mode === 'arrow-terminal') {
 			const point = pagePoint(event)
 			const currentScene = buildScene(editor.store.allRecords(), pageId)
@@ -340,6 +410,56 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			release(event)
 			return
 		}
+		if (current?.mode === 'freehand') {
+			if (current.points.length < 2) editor.store.remove([current.shape.id])
+			else {
+				recordAllChanges(current.before)
+				editor.selection.select([current.shape.id])
+			}
+			editor.setCurrentTool('select')
+			editor.setCursor('default')
+			release(event)
+			return
+		}
+		if (current?.mode === 'frame') {
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			const point = pagePoint(event)
+			if (!latest || Math.abs(point.x - current.start.x) < 4 || Math.abs(point.y - current.start.y) < 4) {
+				editor.store.remove([current.shape.id])
+			} else {
+				recordAllChanges(current.before)
+				editor.selection.select([current.shape.id])
+			}
+			editor.setCurrentTool('select')
+			editor.setCursor('default')
+			release(event)
+			return
+		}
+		if (current?.mode === 'line') {
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			const end = pagePoint(event)
+			if (latest && Math.hypot(end.x - current.start.x, end.y - current.start.y) < 4) {
+				editor.store.remove([current.shape.id])
+			} else {
+				if (latest) editor.store.put([updateLine(latest, end)])
+				recordAllChanges(current.before)
+				editor.selection.select([current.shape.id])
+			}
+			editor.setCurrentTool('select')
+			editor.setCursor('default')
+			release(event)
+			return
+		}
+		if (current?.mode === 'erase') {
+			recordAllChanges(current.before)
+			release(event)
+			return
+		}
+		if (current?.mode === 'laser') {
+			setLaser(null)
+			release(event)
+			return
+		}
 		if (current?.mode === 'arrow-terminal' || current?.mode === 'arrow-bend') {
 			recordAllChanges(current.before)
 			release(event)
@@ -383,6 +503,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const onPointerCancel = () => {
 		drag.current = null
 		setMarquee(null)
+		setLaser(null)
 	}
 
 	const onWheel = (event: React.WheelEvent) => {
@@ -416,6 +537,24 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				editor.setCursor('grab')
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'a' && !event.shiftKey) {
 				editor.setCurrentTool('arrow')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'd') {
+				editor.setCurrentTool('draw')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'g') {
+				editor.setCurrentTool('highlight')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'f') {
+				editor.setCurrentTool('frame')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'l') {
+				editor.setCurrentTool('line')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'e') {
+				editor.setCurrentTool('eraser')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'k') {
+				editor.setCurrentTool('laser')
 				editor.setCursor('crosshair')
 			} else if (event.key === 'Escape') {
 				editor.selection.clear()
@@ -484,7 +623,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			onDoubleClick={onDoubleClick}
 			onContextMenu={onContextMenu}
 		>
-			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} />
+			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} laser={laser ?? undefined} />
+			<StylePanel editor={editor} />
 			{editingId && scene.byId.get(editingId)?.type === 'media-card' && (
 				<CaptionEditorOverlay
 					shape={scene.byId.get(editingId)!}
