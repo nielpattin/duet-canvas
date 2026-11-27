@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
-import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
+import { absolutePosition, arrowBindingHandle, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
 
 const GRID_STEPS = [
@@ -16,6 +16,17 @@ const GRID_STEPS = [
 function modulate(value: number, [fromLow, fromHigh]: [number, number], [toLow, toHigh]: [number, number]) {
 	const result = toLow + ((value - fromLow) / (fromHigh - fromLow)) * (toHigh - toLow)
 	return Math.max(0, Math.min(1, result))
+}
+
+function bindingGuidePath(from: Point, to: Point): string {
+	const dx = to.x - from.x
+	const dy = to.y - from.y
+	const length = Math.hypot(dx, dy) || 1
+	const control = {
+		x: (from.x + to.x) / 2 - (dy / length) * length * 0.16,
+		y: (from.y + to.y) / 2 + (dx / length) * length * 0.16,
+	}
+	return `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}`
 }
 
 export function EngineCanvas({
@@ -115,6 +126,8 @@ export function EngineCanvas({
 	})
 	const selectedArrow = singleArrow
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
+	const arrowStartHandle = selectedArrow ? arrowBindingHandle(selectedArrow, 'start', ctx) : null
+	const arrowEndHandle = selectedArrow ? arrowBindingHandle(selectedArrow, 'end', ctx) : null
 	const arrowMiddle = arrow
 		? arrow.points.length > 2
 			? arrow.points[Math.floor(arrow.points.length / 2)]
@@ -270,8 +283,30 @@ export function EngineCanvas({
 					))}
 					{arrow && (
 						<g>
-							<circle data-arrow-start cx={arrow.start.x} cy={arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
-							<circle data-arrow-end cx={arrow.end.x} cy={arrow.end.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							{arrowStartHandle && (
+								<path
+									data-arrow-guide-start
+									d={bindingGuidePath(arrow.startEdge, arrowStartHandle)}
+									fill="none"
+									stroke={resolvedTheme === 'dark' ? '#868e96' : '#adb5bd'}
+									strokeWidth={selectionStroke}
+									strokeDasharray={`${5 / camera.z} ${5 / camera.z}`}
+									strokeLinecap="round"
+								/>
+							)}
+							{arrowEndHandle && (
+								<path
+									data-arrow-guide-end
+									d={bindingGuidePath(arrow.endEdge, arrowEndHandle)}
+									fill="none"
+									stroke={resolvedTheme === 'dark' ? '#868e96' : '#adb5bd'}
+									strokeWidth={selectionStroke}
+									strokeDasharray={`${5 / camera.z} ${5 / camera.z}`}
+									strokeLinecap="round"
+								/>
+							)}
+							<circle data-arrow-start cx={arrowStartHandle?.x ?? arrow.start.x} cy={arrowStartHandle?.y ?? arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							<circle data-arrow-end cx={arrowEndHandle?.x ?? arrow.end.x} cy={arrowEndHandle?.y ?? arrow.end.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
 							{arrowMiddle && <circle data-arrow-middle cx={arrowMiddle.x} cy={arrowMiddle.y} r={5 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />}
 						</g>
 					)}

@@ -840,6 +840,8 @@ function edgePoint(shape: TLShape, toward: Point, ctx: RenderContext): Point {
 export interface ArrowGeometry {
 	start: Point
 	end: Point
+	startEdge: Point
+	endEdge: Point
 	elbow: boolean
 	control: Point | null
 	points: Point[]
@@ -852,14 +854,6 @@ function bindingAnchor(shape: TLShape, binding: TLBinding, toward: Point, ctx: R
 		return { x: box.x + props.normalizedAnchor.x * box.w, y: box.y + props.normalizedAnchor.y * box.h }
 	}
 	return edgePoint(shape, toward, ctx)
-}
-
-function arrowEndpoint(shape: TLShape, binding: TLBinding | undefined, fallback: Point, toward: Point, hasHead: boolean, ctx: RenderContext): Point {
-	if (!binding) return fallback
-	const target = ctx.byId.get(binding.toId)
-	if (!target) return fallback
-	const edge = bindingAnchor(target, binding, toward, ctx)
-	return terminalPoint(edge, toward, hasHead)
 }
 
 function trimPolyline(points: Point[], startGap: number, endGap: number): Point[] {
@@ -934,6 +928,56 @@ export function arrowBendAnchor(shape: TLShape, ctx: RenderContext): { start: Po
 	return { start: sourceCenter, end: targetCenter }
 }
 
+/** The in-shape handle for a bound arrow terminal. */
+export function arrowBindingHandle(shape: TLShape, terminal: 'start' | 'end', ctx: RenderContext): Point | null {
+	const binding = bindingFor(shape, terminal, ctx)
+	if (!binding) return null
+	const target = ctx.byId.get(binding.toId)
+	if (!target) return null
+	const box = shapeBounds(target, ctx)
+	const anchor = (binding.props as { normalizedAnchor?: Point }).normalizedAnchor ?? { x: 0.5, y: 0.5 }
+	return { x: box.x + anchor.x * box.w, y: box.y + anchor.y * box.h }
+}
+
+function containsPoint(shape: TLShape, point: Point, ctx: RenderContext): boolean {
+	const box = shapeBounds(shape, ctx)
+	const props = propsOf(shape)
+	if (shape.type === 'geo' && props.geo === 'ellipse') {
+		const rx = box.w / 2 || 1
+		const ry = box.h / 2 || 1
+		return ((point.x - box.x - rx) / rx) ** 2 + ((point.y - box.y - ry) / ry) ** 2 <= 1
+	}
+	return point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h
+}
+
+function boundaryPoint(outside: Point, inside: Point, shape: TLShape, ctx: RenderContext): Point {
+	let lo = 0
+	let hi = 1
+	for (let index = 0; index < 12; index++) {
+		const mid = (lo + hi) / 2
+		if (containsPoint(shape, { x: outside.x + (inside.x - outside.x) * mid, y: outside.y + (inside.y - outside.y) * mid }, ctx)) hi = mid
+		else lo = mid
+	}
+	return { x: outside.x + (inside.x - outside.x) * hi, y: outside.y + (inside.y - outside.y) * hi }
+}
+
+function clipStart(points: Point[], shape: TLShape | undefined, ctx: RenderContext): Point[] {
+	if (!shape) return points
+	let index = 0
+	while (index < points.length && containsPoint(shape, points[index]!, ctx)) index++
+	if (index === 0) return points
+	if (index >= points.length) return points.slice(0, 1)
+	return [boundaryPoint(points[index - 1]!, points[index]!, shape, ctx), ...points.slice(index)]
+}
+
+function clipEnd(points: Point[], shape: TLShape | undefined, ctx: RenderContext): Point[] {
+	if (!shape) return points
+	let index = 0
+	while (index < points.length && !containsPoint(shape, points[index]!, ctx)) index++
+	if (index === 0 || index >= points.length) return points
+	return [...points.slice(0, index), boundaryPoint(points[index - 1]!, points[index]!, shape, ctx)]
+}
+
 export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry {
 	const props = propsOf(shape)
 	const { startBinding, endBinding, source, target, sourceCenter, targetCenter } = arrowAnchors(shape, ctx)
@@ -941,6 +985,12 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 	const rawBend = Number(props.bend ?? 0)
 	const headStart = String(props.arrowheadStart ?? 'none')
 	const headEnd = String(props.arrowheadEnd ?? 'arrow')
+	const startGap = headStart !== 'none' && !!startBinding ? ARROW_TERMINAL_GAP : 0
+	const endGap = headEnd !== 'none' && !!endBinding ? ARROW_TERMINAL_GAP : 0
+	const startEdge = source && startBinding ? bindingAnchor(source, startBinding, targetCenter, ctx) : sourceCenter
+	const endEdge = target && endBinding ? bindingAnchor(target, endBinding, sourceCenter, ctx) : targetCenter
+	const start = startBinding ? terminalPoint(startEdge, targetCenter, headStart !== 'none') : startEdge
+	const end = endBinding ? terminalPoint(endEdge, sourceCenter, headEnd !== 'none') : endEdge
 	if (kind === 'arc' && Math.abs(rawBend) > 0.01) {
 		const dx = targetCenter.x - sourceCenter.x
 		const dy = targetCenter.y - sourceCenter.y
@@ -966,26 +1016,29 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 			// "arc through the bend" almost a full loop. Fall back to the shallow
 			// quadratic bow instead of drawing a circle around the whole canvas.
 			if (chord > 1 && arcLength > chord * 3) {
-				const start = arrowEndpoint(source!, startBinding, sourceCenter, targetCenter, headStart !== 'none', ctx)
-				const end = arrowEndpoint(target!, endBinding, targetCenter, sourceCenter, headEnd !== 'none', ctx)
-				const control = bendControl(start, end, bend)
-				const points = Array.from({ length: 33 }, (_, index) => quadraticPoint(start, control, end, index / 32))
-				return { start, end, elbow: false, control: null, points }
+				const control = bendControl(startEdge, endEdge, bend)
+				let bow = Array.from({ length: 33 }, (_, index) => quadraticPoint(startEdge, control, endEdge, index / 32))
+				bow = clipEnd(clipStart(bow, source, ctx), target, ctx)
+				const bowStart = bow[0] ?? startEdge
+				const bowEnd = bow[bow.length - 1] ?? endEdge
+				const points = trimPolyline(bow, startGap, endGap)
+				return { start: points[0] ?? bowStart, end: points[points.length - 1] ?? bowEnd, startEdge: bowStart, endEdge: bowEnd, elbow: false, control: null, points }
 			}
-			const points = trimPolyline(full, headStart !== 'none' && !!startBinding ? ARROW_TERMINAL_GAP : 0, headEnd !== 'none' && !!endBinding ? ARROW_TERMINAL_GAP : 0)
-			return { start: points[0] ?? sourcePoint, end: points[points.length - 1] ?? targetPoint, elbow: false, control: null, points }
+			const clipped = clipEnd(clipStart(full, source, ctx), target, ctx)
+			const clippedStart = clipped[0] ?? sourcePoint
+			const clippedEnd = clipped[clipped.length - 1] ?? targetPoint
+			const points = trimPolyline(clipped, startGap, endGap)
+			return { start: points[0] ?? clippedStart, end: points[points.length - 1] ?? clippedEnd, startEdge: clippedStart, endEdge: clippedEnd, elbow: false, control: null, points }
 		}
 	}
-	const start = arrowEndpoint(source!, startBinding, sourceCenter, targetCenter, headStart !== 'none', ctx)
-	const end = arrowEndpoint(target!, endBinding, targetCenter, sourceCenter, headEnd !== 'none', ctx)
 	if (kind === 'elbow' && Math.abs(end.y - start.y) > 1) {
 		const fraction = Math.min(1, Math.max(0, Number(props.elbowMidPoint ?? 0.5)))
 		const sourceEdge = source && startBinding ? bindingAnchor(source, startBinding, targetCenter, ctx) : sourceCenter
 		const targetEdge = target && endBinding ? bindingAnchor(target, endBinding, sourceCenter, ctx) : targetCenter
 		const midX = sourceEdge.x + (targetEdge.x - sourceEdge.x) * fraction
-		return { start, end, elbow: true, control: null, points: [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end] }
+		return { start, end, startEdge, endEdge, elbow: true, control: null, points: [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end] }
 	}
-	return { start, end, elbow: false, control: null, points: [start, end] }
+	return { start, end, startEdge, endEdge, elbow: false, control: null, points: [start, end] }
 }
 
 

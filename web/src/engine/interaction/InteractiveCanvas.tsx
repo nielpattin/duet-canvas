@@ -20,7 +20,7 @@ import { getIndexAbove } from '@tldraw/utils'
 import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, toolStyle, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
-import { arrowBendAnchor, arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
+import { arrowBendAnchor, arrowBindingHandle, arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
 
 type Drag =
 	| { mode: 'pan'; startX: number; startY: number; camera: Camera; right?: boolean }
@@ -113,10 +113,13 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (selectedArrow?.type === 'arrow') {
-			const geometry = arrowGeometry(selectedArrow, sceneContext(scene))
+			const ctx = sceneContext(scene)
+			const geometry = arrowGeometry(selectedArrow, ctx)
 			const tolerance = 10 / camera.z
 			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
-			if (Math.hypot(point.x - geometry.start.x, point.y - geometry.start.y) <= tolerance || Math.hypot(point.x - geometry.end.x, point.y - geometry.end.y) <= tolerance) {
+			const startHandle = arrowBindingHandle(selectedArrow, 'start', ctx) ?? geometry.start
+			const endHandle = arrowBindingHandle(selectedArrow, 'end', ctx) ?? geometry.end
+			if (Math.hypot(point.x - startHandle.x, point.y - startHandle.y) <= tolerance || Math.hypot(point.x - endHandle.x, point.y - endHandle.y) <= tolerance) {
 				setCursor('crosshair')
 				return
 			}
@@ -435,11 +438,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const selectedIds = editor.selection.selectedIds.get()
 		const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
 		if (selectedArrow?.type === 'arrow') {
-			const geometry = arrowGeometry(selectedArrow, sceneContext(scene))
+			const ctx = sceneContext(scene)
+			const geometry = arrowGeometry(selectedArrow, ctx)
 			const tolerance = 10 / camera.z
 			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
 			for (const terminal of ['start', 'end'] as const) {
-				const pointAt = terminal === 'start' ? geometry.start : geometry.end
+				const pointAt = arrowBindingHandle(selectedArrow, terminal, ctx) ?? (terminal === 'start' ? geometry.start : geometry.end)
 				if (Math.hypot(point.x - pointAt.x, point.y - pointAt.y) <= tolerance) {
 					drag.current = { mode: 'arrow-terminal', shape: selectedArrow, terminal, before: snapshotStore() }
 					capture(event)
