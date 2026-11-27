@@ -1012,10 +1012,11 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 			for (let i = 1; i < full.length; i++) {
 				arcLength += Math.hypot(full[i]!.x - full[i - 1]!.x, full[i]!.y - full[i - 1]!.y)
 			}
-			// A bound terminal can sit on the far side of the circle, making the
-			// "arc through the bend" almost a full loop. Fall back to the shallow
-			// quadratic bow instead of drawing a circle around the whole canvas.
-			if (chord > 1 && arcLength > chord * 3) {
+			// A bound terminal can sit on the far side of the circle, or two
+			// terminals can meet when their shapes touch, making the "arc through
+			// the bend" almost a full loop. Fall back to the shallow quadratic
+			// bow instead of drawing a circle around the whole canvas.
+			if (chord < 1 || arcLength > chord * 3) {
 				const control = bendControl(startEdge, endEdge, bend)
 				let bow = Array.from({ length: 33 }, (_, index) => quadraticPoint(startEdge, control, endEdge, index / 32))
 				bow = clipEnd(clipStart(bow, source, ctx), target, ctx)
