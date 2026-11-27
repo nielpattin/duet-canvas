@@ -1,0 +1,22 @@
+{
+	"compilerOptions": {
+		"target": "ES2023",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"types": ["node"],
+		"strict": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true
+	},
+	"include": [
+		"seed.ts",
+		"capture.spec.ts",
+		"playwright.config.ts",
+		"inspect-arrows.ts",
+		"inspect-text.ts",
+		"engine.spec.ts",
+		"engine.playwright.config.ts"
+	]
+}

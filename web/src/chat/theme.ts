@@ -6,7 +6,7 @@ function guessDark() {
 	return matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-// The guess only avoids a light flash before the editor mounts; the editor's value replaces it right after.
+// The guess only avoids a light flash before the editor mounts; the engine's value replaces it right after.
 let dark = guessDark()
 const listeners = new Set<() => void>()
 

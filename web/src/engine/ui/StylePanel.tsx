@@ -1,0 +1,180 @@
+import { useValue } from '@tldraw/state-react'
+import type { CanvasEditor } from '../editor.ts'
+import type { TLShape } from '@tldraw/tlschema'
+
+const COLORS: Array<[string, string]> = [
+	['black', '#1d1d1d'],
+	['grey', '#9fa8b2'],
+	['light-violet', '#e599f7'],
+	['violet', '#7048e8'],
+	['blue', '#4465e9'],
+	['light-blue', '#4dabf7'],
+	['yellow', '#ffc078'],
+	['orange', '#e16919'],
+	['green', '#099268'],
+	['light-green', '#40c057'],
+	['light-red', '#ff8787'],
+	['red', '#e03131'],
+]
+
+export function StylePanel({ editor }: { editor: CanvasEditor }) {
+	const selectedIds = useValue(editor.selection.selectedIds)
+	const scheme = useValue(editor.colorScheme)
+	const records = useValue('style-panel-records', () => editor.store.allRecords(), [editor.store, editor])
+	const shapes = selectedIds
+		.map((id) => records.find((record) => record.typeName === 'shape' && record.id === id) as TLShape | undefined)
+		.filter(Boolean) as TLShape[]
+	const first = shapes[0]
+	const props = (first?.props ?? { color: 'black', fill: 'none', dash: 'draw', size: 'm' }) as Record<string, unknown>
+	const dark = scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+	const apply = (key: string, value: string) => {
+		editor.run(() => {
+			editor.store.put(
+				shapes
+					.filter((shape) => !shape.isLocked && key in (shape.props as object))
+					.map((shape) => ({ ...shape, props: { ...(shape.props as object), [key]: value } } as TLShape))
+			)
+		})
+	}
+	const ink = dark ? '#f1f3f5' : '#1d1d1d'
+	const activeBg = dark ? '#2b2b2b' : '#f1f3f5'
+	const has = (key: string) => (first ? key in (first.props as object) : ['fill', 'dash', 'size'].includes(key))
+	const square = (children: React.ReactNode, active: boolean, onClick: () => void, attrs: Record<string, string>) => (
+		<button
+			{...attrs}
+			onClick={onClick}
+			aria-label={attrs['aria-label']}
+			style={{
+				width: 36,
+				height: 36,
+				border: 'none',
+				background: active ? activeBg : 'transparent',
+				borderRadius: 9,
+				display: 'grid',
+				placeItems: 'center',
+				cursor: 'pointer',
+				padding: 0,
+				color: ink,
+			}}
+		>
+			{children}
+		</button>
+	)
+	const fillIcon = (value: string) => (
+		<span
+			aria-hidden
+			style={{
+				width: 20,
+				height: 20,
+				border: `2px solid ${ink}`,
+				borderRadius: 3,
+				background:
+					value === 'solid' ? ink : value === 'semi' ? `linear-gradient(90deg, ${ink} 50%, transparent 50%)` : 'transparent',
+				boxSizing: 'border-box',
+			}}
+		/>
+	)
+	const dashIcon = (value: string) => (
+		<span
+			aria-hidden
+			style={{
+				width: 20,
+				height: 20,
+				border: value === 'draw' ? `3px solid ${ink}` : `2px ${value === 'dashed' ? 'dashed' : value === 'dotted' ? 'dotted' : 'solid'} ${ink}`,
+				borderRadius: '50%',
+				boxSizing: 'border-box',
+			}}
+		/>
+	)
+	return (
+		<div
+			data-style-panel
+			data-dark={dark}
+			onPointerDown={(event) => event.stopPropagation()}
+			onPointerUp={(event) => event.stopPropagation()}
+			onContextMenu={(event) => event.stopPropagation()}
+			style={{
+				position: 'absolute',
+				top: 57,
+				right: 8,
+				zIndex: 6,
+				width: 148,
+				height: 284,
+				boxSizing: 'border-box',
+				overflow: 'hidden',
+				background: '#ffffff',
+				border: '1px solid #e5e7eb',
+				borderRadius: 10,
+				boxShadow: '0 8px 24px rgba(15,23,31,0.12)',
+				font: '12px IBM Plex Sans, sans-serif',
+			}}
+		>
+			<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '1px 1px 0' }}>
+				{COLORS.map(([name, color]) => (
+					<button
+						key={name}
+						data-style-color={name}
+						aria-label={name}
+						title={name}
+						onClick={() => apply('color', name)}
+						style={{
+							width: 36,
+							height: 36,
+							border: 'none',
+							background: props.color === name ? activeBg : 'transparent',
+							borderRadius: 9,
+							display: 'grid',
+							placeItems: 'center',
+							cursor: 'pointer',
+							padding: 0,
+						}}
+					>
+						<span style={{ width: 21, height: 21, borderRadius: '50%', background: color, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.08)' }} />
+					</button>
+				))}
+			</div>
+			<div style={{ height: 44, padding: '4px 12px 0', display: 'flex', alignItems: 'center' }}>
+				<div style={{ position: 'relative', width: '100%', height: 2, background: '#4263eb', borderRadius: 2 }}>
+					<span style={{ position: 'absolute', right: -9, top: -8, width: 18, height: 18, borderRadius: '50%', background: '#fff', border: `2px solid ${ink}`, boxSizing: 'border-box' }} />
+				</div>
+			</div>
+			<div style={{ borderTop: '1px solid #e9ecef', paddingTop: 4 }}>
+				{has('fill') && (
+					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
+						{['none', 'semi', 'solid'].map((value) =>
+							square(fillIcon(value), props.fill === value, () => apply('fill', value), {
+								'data-style': 'fill',
+								'data-value': value,
+								'aria-label': `Fill ${value}`,
+							})
+						)}
+					</div>
+				)}
+				{has('dash') && (
+					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
+						{['draw', 'dashed', 'dotted', 'solid'].map((value) =>
+							square(dashIcon(value), props.dash === value, () => apply('dash', value), {
+								'data-style': 'dash',
+								'data-value': value,
+								'aria-label': `Dash ${value}`,
+							})
+						)}
+					</div>
+				)}
+				{has('size') && (
+					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
+						{['s', 'm', 'l'].map((value) =>
+							square(
+								<span style={{ font: '600 13px IBM Plex Sans, sans-serif', textTransform: 'uppercase' }}>{value}</span>,
+								props.size === value,
+								() => apply('size', value),
+								{ 'data-style': 'size', 'data-value': value, 'aria-label': `Size ${value}` }
+							)
+						)}
+						<span aria-hidden style={{ width: 36, height: 36, display: 'grid', placeItems: 'center', font: '600 12px IBM Plex Sans, sans-serif' }}>XL</span>
+					</div>
+				)}
+			</div>
+		</div>
+	)
+}

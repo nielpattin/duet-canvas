@@ -1,0 +1,70 @@
+// Phase 0 spike: the new storage must read the real canvas database, migrate
+// its schema, write and delete a record, and reopen the file with the same
+// format. It works on a copy; the live database is never opened for write.
+import assert from 'node:assert/strict'
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { PageRecordType, type TLRecord, type TLPageId } from '@tldraw/tlschema'
+import type { IndexKey } from '@tldraw/utils'
+import { schema } from '../src/mediaCard.ts'
+import { SQLiteSyncStorage } from '../src/storage/storage.ts'
+
+const source = process.argv[2] ?? join(process.env.APPDATA ?? '', 'duet-canvas', 'canvas.db')
+if (!existsSync(source)) throw new Error(`No canvas database at ${source}`)
+
+const dir = mkdtempSync(join(tmpdir(), 'canvas-storage-spike-'))
+const database = join(dir, 'canvas.db')
+copyFileSync(source, database)
+for (const suffix of ['-wal', '-shm']) {
+	if (existsSync(`${source}${suffix}`)) copyFileSync(`${source}${suffix}`, `${database}${suffix}`)
+}
+
+try {
+	const firstDb = new DatabaseSync(database)
+	const first = new SQLiteSyncStorage(firstDb)
+	const before = first.getSnapshot()
+	assert.ok(before.documents.length > 0, 'document count')
+	assert.ok(before.documentClock > 0, 'document clock')
+	assert.equal(first.getObjectsSnapshot().length, 0, 'object lane')
+	console.log(`read ${before.documents.length} documents / ${Object.keys(before.tombstones ?? {}).length} tombstones`)
+
+	const migrated = first.transaction((txn) => {
+		schema.migrateStorage(txn)
+		txn.setSchema(schema.serialize())
+		return txn.getSchema()
+	}).result
+	assert.equal(migrated.schemaVersion, 2)
+	assert.ok('sequences' in migrated)
+	assert.ok(migrated.sequences['com.tldraw.shape.media-card'] !== undefined, 'media-card sequence')
+	console.log('schema migrated to the current media-card schema')
+
+	const page = PageRecordType.create({
+		id: 'page:storage-spike' as TLPageId,
+		name: 'Storage spike',
+		index: 'a9' as IndexKey,
+	})
+	const written = first.transaction((txn) => {
+		txn.set(page.id, page)
+		return txn.get(page.id)
+	})
+	assert.equal(written.documentClock, before.documentClock + 1)
+	assert.equal(written.result?.id, page.id)
+	console.log(`wrote ${page.id} at clock ${written.documentClock}`)
+	firstDb.close()
+
+	const finalDb = new DatabaseSync(database)
+	const final = new SQLiteSyncStorage(finalDb)
+	assert.equal(final.transaction((txn) => txn.get(page.id)).result?.id, page.id)
+	const deleted = final.transaction((txn) => txn.delete(page.id))
+	assert.equal(deleted.documentClock, before.documentClock + 2)
+	const changes = final.transaction((txn) => txn.getChangesSince(before.documentClock + 1)).result
+	assert.deepEqual(changes?.diff.deletes, [page.id])
+	assert.equal(final.getClock(), before.documentClock + 2)
+	finalDb.close()
+	console.log('new storage sees its tombstone and the final clock')
+	console.log('PASS')
+} finally {
+	rmSync(dir, { recursive: true, force: true })
+}

@@ -1,6 +1,6 @@
 # Duet Canvas
 
-A local tldraw canvas that you use in the browser **and** your coding agent edits over MCP.
+A local infinite canvas that you use in the browser **and** your coding agent edits over MCP.
 The server owns the canvas (SQLite), so the agent can read and edit it with the browser closed.
 
 Any MCP client (Claude Code, omp, ...) can connect to it. The web app also has a built-in chat panel that drives [omp](https://github.com/can1357/oh-my-pi), Claude Code, Codex, opencode or pi, whichever you pick. You draw, mark things you want help with, and the agent answers next to them on the canvas.
@@ -68,7 +68,7 @@ cduet start --port 5859 --data-dir D:\canvas
 - **Cost and context** of the current chat show under the box (spend, tokens in context; the bar turns amber, then red).
 - **Chats** are omp sessions in `<data dir>/sessions`; for the other agents the transcript is a JSON file there and the agent's own session is resumed. **History** lists the chats of the selected agent and reopens them; **New chat** starts a new session and keeps the old file. Long chats render the newest 30 messages and load more as you scroll up.
 - **Marks:** Ctrl+M marks the selection, Shift+M jumps to the next open mark, the **Ask** badge on an open mark (or **Ask agent to answer this mark** in its context menu) prompts the agent, **Clear answered marks** tidies up.
-- The panel follows tldraw's light/dark/system theme.
+- The panel follows the canvas light/dark/system theme.
 
 ## Connect your agent
 
@@ -159,10 +159,10 @@ pnpm --filter server test      # server unit tests
 pnpm --filter web build        # rebuild web/dist (the server serves the built files)
 ```
 
-`server/` is the Hono + MCP + tldraw sync server, `web/` is the Vite/React app, `bin/` is the `cduet` CLI.
+`server/` is the Hono + MCP + room server, `web/` is the Vite/React app with the in-house canvas engine, and `bin/` is the `cduet` CLI.
 
 ## License
 
 Duet Canvas is [MIT](LICENSE).
 
-[tldraw](https://tldraw.dev), which it is built on, is not open source and has its own license. Its SDK needs a license for production use; without a key it shows a "Made with tldraw" watermark. See the [tldraw license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md) before you deploy this or build on it. This repo does not include a tldraw license key.
+The canvas engine, renderer, interaction layer and chrome are in-house. The only tldraw packages left are the MIT data-layer packages listed in [LICENSES.md](LICENSES.md); the tldraw runtime, editor, sync SDK, UI, CSS, sprites and translations are not production dependencies, and the app has no tldraw watermark.

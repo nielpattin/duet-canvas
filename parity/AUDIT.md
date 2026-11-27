@@ -1,0 +1,30 @@
+# Parity audit
+
+Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Types | `pnpm -r typecheck` | pass (server, web) |
+| Engine tests | `pnpm test:engine` | pass |
+| Server tests | `pnpm --filter server test` | 13/13 |
+| Render/interaction regression | `pnpm test:render` | 8/8; canvas crop mean 2.36, over-16 2.98%, over-32 2.02% |
+| Full-page light | 1700×900 fixture vs golden | mean 2.53, over-16 2.53%, over-32 1.72% (watermark included) |
+| Full-page dark | 1700×900 fixture vs golden | mean 2.78, over-16 2.63%, over-32 1.70% (watermark included) |
+| Production build | `pnpm --filter web build` | pass |
+| Cutover smoke | `/` from the built server on 5859 | engine canvas, chrome and chat toggle mount |
+| Storage round-trip | `node server/scripts/storage-spike.ts .parity/data/canvas.db` | PASS |
+| Load smoke | built `/`, navigation + paint timings | DOMContentLoaded 86 ms, FCP 132 ms |
+| A11y smoke | built `/`, names/alt scan | 0 unnamed buttons, 0 images without alt |
+
+## Not yet signed off
+
+- The full-page comparison now measures chrome, but the strict 0.10% gate is
+  still unmet: icons, panel details and hand-drawn stroke jitter differ.
+- Elbow routing still differs where the reference chooses a non-midpoint route.
+- The old mark-assistant extras (clear answered marks, automatic region refit on
+  every edit path) are only partly ported.
+- `pnpm test:visual` still needs the old reference app; the clone's server speaks
+  the new protocol.
+- No formal Lighthouse/axe run has been recorded; the smoke scan only checks accessible names and `alt`.
+- The strict `PARITY_SPEC.md` gate is not signed off; this audit records the
+  measured checkpoint only.
