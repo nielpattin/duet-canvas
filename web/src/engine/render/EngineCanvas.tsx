@@ -11,11 +11,13 @@ export function EngineCanvas({
 	width,
 	height,
 	marquee,
+	editingId = null,
 }: {
 	editor: CanvasEditor
 	width: number
 	height: number
 	marquee?: Box | null
+	editingId?: string | null
 }) {
 	const pageId = useValue(editor.currentPageId)
 	const camera = useValue(editor.camera)
@@ -54,6 +56,7 @@ export function EngineCanvas({
 			data-selected-rotation={selectedRotation ?? 0}
 			data-camera-x={camera.x}
 			data-camera-y={camera.y}
+			data-editing-id={editingId ?? ''}
 			style={{
 				width,
 				height,
@@ -72,6 +75,7 @@ export function EngineCanvas({
 			</svg>
 			<div className="engine-overlay" style={{ transform, transformOrigin: '0 0' }}>
 				{visible.map((shape) => {
+					if (shape.id === editingId && (shape.type === 'text' || shape.type === 'note')) return null
 					const util = getShapeUtil(shape)
 					return <Fragment key={`html:${shape.id}`}>{util?.renderHtml?.(shape, ctx)}</Fragment>
 				})}

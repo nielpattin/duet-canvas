@@ -10,6 +10,8 @@ import { useMountEffect } from '../react/useMountEffect.ts'
 import { boundsIntersectBox, hitTest } from './hitTest.ts'
 import { getSelectionHandle, selectedShapes, selectionBounds } from './selection.ts'
 import { resizeBox, resizeShapes, rotateShapes, snapOffset, type ResizeHandle } from './transform.ts'
+import { CaptionEditorOverlay, TextEditorOverlay } from './TextEditorOverlay.tsx'
+import { cloneShapes } from './clipboard.ts'
 import { sceneContext } from '../render/scene.ts'
 import { shapeBounds } from '../render/shapeUtils.tsx'
 
@@ -43,6 +45,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const container = useRef<HTMLDivElement | null>(null)
 	const drag = useRef<Drag | null>(null)
 	const [marquee, setMarquee] = useState<Box | null>(null)
+	const [editingId, setEditingId] = useState<string | null>(null)
+	const [contextMenu, setContextMenu] = useState<{ x: number; y: number; shapeId: string | null } | null>(null)
+	const clipboard = useRef<TLShape[]>([])
 	const camera = useValue(editor.camera)
 	const pageId = useValue(editor.currentPageId)
 	const tool = useValue(editor.currentToolId)
@@ -60,6 +65,15 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const pagePoint = (event: { clientX: number; clientY: number }): Point =>
 		viewportToPage(camera, viewportPoint(event))
+
+	const onDoubleClick = (event: React.MouseEvent) => {
+		if (event.button !== 0) return
+		const hit = hitTest(scene, pagePoint(event), 8 / camera.z)
+		if (hit && (hit.type === 'text' || hit.type === 'note' || hit.type === 'media-card')) {
+			editor.selection.select([hit.id])
+			setEditingId(hit.id)
+		}
+	}
 
 	const capture = (event: React.PointerEvent) => {
 		container.current?.setPointerCapture(event.pointerId)
@@ -80,7 +94,39 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		if (Object.keys(updated).length > 0) editor.history.record({ added: {}, updated, removed: {} })
 	}
 
+	const selected = () =>
+		(editor.selection.selectedIds.get()
+			.map((id) => scene.byId.get(id))
+			.filter(Boolean) as TLShape[])
+
+	const copy = () => {
+		clipboard.current = selected().map((shape) => structuredClone(shape))
+	}
+
+	const deleteSelection = () => {
+		const ids = editor.selection.selectedIds.get()
+		if (ids.length === 0) return
+		editor.run(() => editor.store.remove(ids as TLShape['id'][]))
+		editor.selection.clear()
+	}
+
+	const paste = (offset = 20) => {
+		if (clipboard.current.length === 0) return
+		const clones = cloneShapes(clipboard.current, offset)
+		editor.run(() => editor.store.put(clones))
+		editor.selection.select(clones.map((shape) => shape.id))
+	}
+
+	const duplicate = () => {
+		const shapes = selected()
+		if (shapes.length === 0) return
+		const clones = cloneShapes(shapes)
+		editor.run(() => editor.store.put(clones))
+		editor.selection.select(clones.map((shape) => shape.id))
+	}
+
 	const onPointerDown = (event: React.PointerEvent) => {
+		setContextMenu(null)
 		if (event.button !== 0 && event.button !== 1) return
 		event.preventDefault()
 		if (event.button === 1 || tool === 'hand') {
@@ -239,25 +285,34 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		}
 	}
 
+	const onContextMenu = (event: React.MouseEvent) => {
+		event.preventDefault()
+		const hit = hitTest(scene, pagePoint(event), 8 / camera.z)
+		if (hit && !editor.selection.selectedIds.get().includes(hit.id)) editor.selection.select([hit.id])
+		setContextMenu({ x: event.clientX, y: event.clientY, shapeId: hit?.id ?? null })
+		setEditingId(null)
+	}
+
 	useMountEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			const target = event.target as HTMLElement | null
 			if (target?.closest('input, textarea, [contenteditable="true"]')) return
-			if (event.key === 'v') {
+			if (!event.ctrlKey && !event.metaKey && event.key === 'v') {
 				editor.setCurrentTool('select')
 				editor.setCursor('default')
-			} else if (event.key === 'h') {
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'h') {
 				editor.setCurrentTool('hand')
 				editor.setCursor('grab')
 			} else if (event.key === 'Escape') {
 				editor.selection.clear()
 				setMarquee(null)
-			} else if (event.key === '0') {
+				setContextMenu(null)
+			} else if (!event.ctrlKey && !event.metaKey && event.key === '0') {
 				editor.camera.set({ x: 0, y: 0, z: 1 })
-			} else if (event.key === '=' || event.key === '+') {
+			} else if (!event.ctrlKey && !event.metaKey && (event.key === '=' || event.key === '+')) {
 				const current = editor.camera.get()
 				editor.camera.set(zoomAtViewportPoint(current, { x: width / 2, y: height / 2 }, current.z * 1.2))
-			} else if (event.key === '-') {
+			} else if (!event.ctrlKey && !event.metaKey && event.key === '-') {
 				const current = editor.camera.get()
 				editor.camera.set(zoomAtViewportPoint(current, { x: width / 2, y: height / 2 }, current.z / 1.2))
 			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -265,11 +320,36 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				if (event.shiftKey) editor.redo()
 				else editor.undo()
 			} else if (event.key === 'Delete' || event.key === 'Backspace') {
+				deleteSelection()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+				event.preventDefault()
+				copy()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'x') {
+				event.preventDefault()
+				copy()
+				deleteSelection()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+				event.preventDefault()
+				paste()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+				event.preventDefault()
+				duplicate()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+				event.preventDefault()
+				editor.selection.select(scene.ordered.filter((shape) => !shape.isLocked).map((shape) => shape.id))
+			} else if (event.key.startsWith('Arrow')) {
 				const ids = editor.selection.selectedIds.get()
-				if (ids.length > 0) {
-					editor.run(() => editor.store.remove(ids as TLShape['id'][]))
-					editor.selection.clear()
-				}
+				if (ids.length === 0) return
+				event.preventDefault()
+				const step = event.shiftKey ? 10 : 1
+				const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
+				const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
+				editor.run(() => {
+					for (const id of ids) {
+						const shape = editor.store.get(id as TLShape['id']) as TLShape | undefined
+						if (shape) editor.store.put([{ ...shape, x: shape.x + dx, y: shape.y + dy }])
+					}
+				})
 			}
 		}
 		window.addEventListener('keydown', onKeyDown)
@@ -287,8 +367,64 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			onPointerUp={onPointerUp}
 			onPointerCancel={onPointerCancel}
 			onWheel={onWheel}
+			onDoubleClick={onDoubleClick}
+			onContextMenu={onContextMenu}
 		>
-			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} />
+			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} />
+			{editingId && scene.byId.get(editingId)?.type === 'media-card' && (
+				<CaptionEditorOverlay
+					shape={scene.byId.get(editingId)!}
+					editor={editor}
+					camera={camera}
+					onDone={() => setEditingId(null)}
+				/>
+			)}
+			{editingId && scene.byId.get(editingId) && scene.byId.get(editingId)!.type !== 'media-card' && (
+				<TextEditorOverlay
+					shape={scene.byId.get(editingId)!}
+					editor={editor}
+					camera={camera}
+					onDone={() => setEditingId(null)}
+				/>
+			)}
+			{contextMenu && (
+				<div
+					data-context-menu
+					onPointerDown={(event) => event.stopPropagation()}
+					onContextMenu={(event) => event.preventDefault()}
+					style={{
+						position: 'fixed',
+						left: contextMenu.x,
+						top: contextMenu.y,
+						zIndex: 10,
+						background: '#ffffff',
+						border: '1px solid #e5e7eb',
+						borderRadius: 8,
+						boxShadow: '0 8px 24px rgba(15,23,31,0.12)',
+						padding: 4,
+						minWidth: 150,
+						font: '13px IBM Plex Sans, sans-serif',
+					}}
+				>
+					{(contextMenu.shapeId
+						? [
+							['Duplicate', () => duplicate()],
+							['Copy', () => copy()],
+							['Cut', () => { copy(); deleteSelection() }],
+							['Delete', () => deleteSelection()],
+						]
+						: [['Paste', () => paste()]]
+					).map(([label, action]) => (
+						<button
+							key={label as string}
+							onClick={() => { (action as () => void)(); setContextMenu(null) }}
+							style={{ display: 'block', width: '100%', border: 'none', background: 'transparent', textAlign: 'left', padding: '6px 8px', borderRadius: 4, cursor: 'pointer', font: 'inherit' }}
+						>
+							{label as string}
+						</button>
+					))}
+				</div>
+			)}
 		</div>
 	)
 }

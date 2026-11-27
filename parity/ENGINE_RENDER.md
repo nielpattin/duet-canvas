@@ -55,6 +55,10 @@ It loads the server snapshot, applies remote updates, and shows the real canvas
 including uploaded media. Evidence: `parity/spikes/engine-app.png`.
 
 It has no toolbar, tools or editing yet. Selection, marquee, shape drag, resize, rotation, snapping, undo, hand pan and
-zoom are wired; the camera starts at 1:1.
+zoom are wired; the camera starts at 1:1. Double-clicking a note or text shape
+opens a TipTap overlay in the shape's own font and scale, saved as a history entry;
+media-card captions get an inline input on the same contract. Copy/cut/paste,
+duplicate, select-all, arrow nudging and a Duplicate/Copy/Cut/Delete context menu
+are wired to the same history and selection contract.
 
 Evidence: `parity/spikes/engine-select.png`, `parity/spikes/engine-transform.png`.
