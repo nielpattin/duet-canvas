@@ -11,6 +11,8 @@ Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off
 | Production build | `pnpm --filter web build` | pass |
 | Cutover smoke | `/` from the built server on 5859 | engine canvas, chrome and chat toggle mount |
 | Storage round-trip | `node server/scripts/storage-spike.ts .parity/data/canvas.db` | PASS |
+| Load smoke | built `/`, navigation + paint timings | DOMContentLoaded 86 ms, FCP 132 ms |
+| A11y smoke | built `/`, names/alt scan | 0 unnamed buttons, 0 images without alt |
 
 ## Not yet signed off
 
@@ -22,4 +24,4 @@ Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off
   every edit path) are only partly ported.
 - `pnpm test:visual` still needs the old reference app; the clone's server speaks
   the new protocol.
-- No formal Lighthouse/axe run has been recorded.
+- No formal Lighthouse/axe run has been recorded; the smoke scan only checks accessible names and `alt`.
