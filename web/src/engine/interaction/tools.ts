@@ -111,10 +111,10 @@ export function createNoteShape(point: Point, pageId: string, index: IndexKey, s
 export function createTextShape(point: Point, pageId: string, index: IndexKey, style?: ToolStyle): TLShape {
 	return {
 		...base(pageId, index),
-		x: point.x - 150,
-		y: point.y - 24,
+		x: point.x,
+		y: point.y,
 		type: 'text',
-		props: { color: pick(style, 'color', 'black'), size: pick(style, 'size', 'm'), font: 'sans', textAlign: 'start', w: 300, richText: emptyRichText, scale: 1, autoSize: false },
+		props: { color: pick(style, 'color', 'black'), size: pick(style, 'size', 'm'), font: 'draw', textAlign: 'start', w: 40, richText: emptyRichText, scale: 1, autoSize: false },
 	} as unknown as TLShape
 }
 

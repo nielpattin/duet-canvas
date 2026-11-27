@@ -5,6 +5,7 @@ import type { Box, Point } from '../model/geometry.ts'
 import { CAPTION_H } from '../model/mediaCard.ts'
 import { RichText } from './RichText.tsx'
 import { measureTextHeight } from './measureText.ts'
+import { inkyEllipsePath, inkyPolygonPath } from './inky.ts'
 
 type Props = Record<string, unknown>
 
@@ -55,30 +56,11 @@ const NOTE_LINE_HEIGHT = { s: 24, m: 30, l: 36, xl: 42 } as const
 const DRAW_STROKE = { s: 2, m: 3, l: 4, xl: 5 } as const
 const LINE_STROKE = { s: 1.5, m: 2, l: 3.5, xl: 6 } as const
 const HIGHLIGHT_STROKE = { s: 14, m: 18, l: 22, xl: 26 } as const
-const SKETCH_FILTER = 'url(#engine-sketch)'
 
 function dashArrayFor(value: unknown): string | undefined {
 	if (value === 'dashed') return '6 6'
 	if (value === 'dotted') return '2 4'
 	return undefined
-}
-
-function sketchFilterFor(value: unknown): string | undefined {
-	return value === 'draw' ? SKETCH_FILTER : undefined
-}
-
-function sketchRegion(points: Point[]): Box {
-	const pad = 24
-	const xs = points.map((point) => point.x)
-	const ys = points.map((point) => point.y)
-	const minX = Math.min(...xs)
-	const minY = Math.min(...ys)
-	return {
-		x: minX - pad,
-		y: minY - pad,
-		w: Math.max(1, Math.max(...xs) - minX + pad * 2),
-		h: Math.max(1, Math.max(...ys) - minY + pad * 2),
-	}
 }
 
 const SOLID_FILL: Record<string, string> = {
@@ -244,46 +226,49 @@ class GeoUtil extends ShapeUtil {
 					: fillMode === 'solid'
 						? (SOLID_FILL[colorName] ?? '#ffffff')
 						: SEMI_FILL
-		const common = { fill, stroke: color, strokeWidth: GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? 'm'] ?? 3.5, strokeDasharray: dashArrayFor(props.dash) }
+		const strokeWidth = GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? 'm'] ?? 3.5
+		const patternId = `engine-hatch-${shape.id.replace(/[^a-zA-Z0-9_-]/g, '')}`
+		const common = {
+			fill: fillMode === 'pattern' ? `url(#${patternId})` : fill,
+			stroke: color,
+			strokeWidth,
+			strokeDasharray: dashArrayFor(props.dash),
+			strokeLinecap: 'round' as const,
+			strokeLinejoin: 'round' as const,
+		}
 		const geo = String(props.geo ?? 'rectangle')
-		let geometry: ReactNode
-		const points = (list: Array<[number, number]>) => list.map(([x, y]) => `${x * w},${y * h}`).join(' ')
-		if (geo === 'ellipse' || geo === 'oval') geometry = <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
-		else if (geo === 'diamond' || geo === 'rhombus') geometry = <polygon points={`${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`} {...common} />
-		else if (geo === 'triangle') geometry = <polygon points={`${w / 2},0 ${w},${h} 0,${h}`} {...common} />
-		else if (geo === 'trapezoid') geometry = <polygon points={points([[0.25, 0], [0.75, 0], [1, 1], [0, 1]])} {...common} />
-		else if (geo === 'hexagon') geometry = <polygon points={points([[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]])} {...common} />
-		else if (geo === 'octagon') geometry = <polygon points={points([[0.3, 0], [0.7, 0], [1, 0.3], [1, 0.7], [0.7, 1], [0.3, 1], [0, 0.7], [0, 0.3]])} {...common} />
-		else if (geo === 'star') {
-			const star: Array<[number, number]> = []
-			for (let i = 0; i < 10; i++) {
-				const angle = -Math.PI / 2 + (i * Math.PI) / 5
-				const radius = i % 2 === 0 ? 0.5 : 0.25
-				star.push([0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius])
-			}
-			geometry = <polygon points={points(star)} {...common} />
-		} else if (geo === 'x-box') {
-			geometry = (
-				<g>
-					<rect width={w} height={h} rx={7} ry={7} {...common} />
-					<path d={`M 0 0 L ${w} ${h} M ${w} 0 L 0 ${h}`} stroke={color} strokeWidth={2} />
-				</g>
-			)
-		} else if (geo === 'check-box') {
-			geometry = (
-				<g>
-					<rect width={w} height={h} rx={7} ry={7} {...common} />
-					<path d={`M ${w * 0.2} ${h * 0.5} L ${w * 0.42} ${h * 0.72} L ${w * 0.8} ${h * 0.28}`} fill="none" stroke={color} strokeWidth={2.5} />
-				</g>
-			)
-		} else if (geo === 'arrow-right' || geo === 'arrow-left' || geo === 'arrow-up' || geo === 'arrow-down') {
-			const right: Array<[number, number]> = [[0, 0.25], [0.65, 0.25], [0.65, 0], [1, 0.5], [0.65, 1], [0.65, 0.75], [0, 0.75]]
-			const transform = geo === 'arrow-left' ? `translate(${w} 0) scale(-1 1)` : geo === 'arrow-up' ? `rotate(-90 ${w / 2} ${h / 2})` : geo === 'arrow-down' ? `rotate(90 ${w / 2} ${h / 2})` : undefined
-			geometry = <polygon points={points(right)} transform={transform} {...common} />
-		} else geometry = <rect width={w} height={h} rx={7} ry={7} {...common} />
+		const drawn = props.dash === 'draw'
+		const vertices = geoVertices(geo, w, h)
+		let outline: ReactNode
+		if (!vertices) {
+			outline = drawn
+				? <path d={inkyEllipsePath(w, h, shape.id, strokeWidth)} {...common} />
+				: <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
+		} else if (drawn) {
+			outline = <path d={inkyPolygonPath(vertices, shape.id, strokeWidth)} {...common} />
+		} else if (geo === 'rectangle' || geo === 'x-box' || geo === 'check-box') {
+			outline = <rect width={w} height={h} rx={7} ry={7} {...common} />
+		} else {
+			outline = <polygon points={vertices.map(({ x, y }) => `${x},${y}`).join(' ')} {...common} />
+		}
+		const mark =
+			geo === 'x-box'
+				? `M 0 0 L ${w} ${h} M ${w} 0 L 0 ${h}`
+				: geo === 'check-box'
+					? `M ${w * 0.2} ${h * 0.5} L ${w * 0.42} ${h * 0.72} L ${w * 0.8} ${h * 0.28}`
+					: null
 		return (
-			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`} filter={sketchFilterFor(props.dash)}>
-				{geometry}
+			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`}>
+				{fillMode === 'pattern' && (
+					<defs>
+						<pattern id={patternId} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+							<rect width={8} height={8} fill={ctx.theme === 'dark' ? '#101011' : '#f9fafb'} />
+							<line x1={0} y1={0} x2={0} y2={8} stroke={color} strokeWidth={2.5} strokeOpacity={0.5} />
+						</pattern>
+					</defs>
+				)}
+				{outline}
+				{mark && <path d={mark} fill="none" stroke={color} strokeWidth={strokeWidth * 0.7} strokeLinecap="round" strokeLinejoin="round" />}
 			</g>
 		)
 	}
@@ -330,6 +315,50 @@ class GeoUtil extends ShapeUtil {
 	}
 }
 
+/** Outline corners of a geo shape in its own box, or null for an ellipse. */
+function geoVertices(geo: string, w: number, h: number): Point[] | null {
+	const scaled = (list: Array<[number, number]>) => list.map(([x, y]) => ({ x: x * w, y: y * h }))
+	switch (geo) {
+		case 'ellipse':
+		case 'oval':
+			return null
+		case 'diamond':
+		case 'rhombus':
+			return scaled([[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]])
+		case 'triangle':
+			return scaled([[0.5, 0], [1, 1], [0, 1]])
+		case 'trapezoid':
+			return scaled([[0.25, 0], [0.75, 0], [1, 1], [0, 1]])
+		case 'hexagon':
+			return scaled([[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]])
+		case 'octagon':
+			return scaled([[0.3, 0], [0.7, 0], [1, 0.3], [1, 0.7], [0.7, 1], [0.3, 1], [0, 0.7], [0, 0.3]])
+		case 'star':
+			return scaled(
+				Array.from({ length: 10 }, (_, i): [number, number] => {
+					const angle = -Math.PI / 2 + (i * Math.PI) / 5
+					const radius = i % 2 === 0 ? 0.5 : 0.25
+					return [0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius]
+				})
+			)
+		case 'arrow-right':
+		case 'arrow-left':
+		case 'arrow-up':
+		case 'arrow-down': {
+			const right: Array<[number, number]> = [[0, 0.25], [0.65, 0.25], [0.65, 0], [1, 0.5], [0.65, 1], [0.65, 0.75], [0, 0.75]]
+			const turn: Record<string, (p: [number, number]) => [number, number]> = {
+				'arrow-right': (p) => p,
+				'arrow-left': ([x, y]) => [1 - x, y],
+				'arrow-up': ([x, y]) => [y, 1 - x],
+				'arrow-down': ([x, y]) => [1 - y, x],
+			}
+			return scaled(right.map(turn[geo]!))
+		}
+		default:
+			return scaled([[0, 0], [1, 0], [1, 1], [0, 1]])
+	}
+}
+
 class NoteUtil extends ShapeUtil {
 	readonly type = 'note'
 
@@ -340,40 +369,80 @@ class NoteUtil extends ShapeUtil {
 
 	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
 		const props = propsOf(shape)
-		const abs = absolutePosition(shape, ctx.byId)
-		const height = NOTE_SIZE + Number(props.growY ?? 0)
-		const style: CSSProperties = {
-			position: 'absolute',
-			left: abs.x,
-			top: abs.y,
-			width: NOTE_SIZE,
-			height,
-			padding: 16,
-			boxSizing: 'border-box',
-			background: noteFillColor(ctx, String(props.color ?? 'yellow')),
-			boxShadow:
-				'0 4.49273px 5px -5px rgba(15, 23, 31, 0.6), 0 7.55087px 9.55087px -7.0436px rgba(15, 23, 31, 0.35), inset 0 48px 10px -10px rgba(15, 23, 44, 0.03)',
-			display: 'flex',
-			alignItems: 'center',
-			justifyContent: 'center',
-			textAlign: 'center',
-			fontFamily: "'Shantell Sans Informal', cursive",
-			fontWeight: 400,
-			fontSize: NOTE_FONT_SIZE[(props.size as keyof typeof NOTE_FONT_SIZE) ?? 'm'] ?? NOTE_FONT_SIZE.m,
-			lineHeight: `${NOTE_LINE_HEIGHT[(props.size as keyof typeof NOTE_LINE_HEIGHT) ?? 'm'] ?? NOTE_LINE_HEIGHT.m}px`,
-			color: inkColor(ctx, String(props.labelColor ?? 'black')),
-			whiteSpace: 'pre-wrap',
-			overflowWrap: 'break-word',
-			transform: `rotate(${abs.rotation}rad)`,
-			transformOrigin: `${NOTE_SIZE / 2}px ${height / 2}px`,
-			pointerEvents: 'none',
-		}
 		return (
-			<div key={shape.id} style={style}>
+			<div key={shape.id} style={noteBoxStyle(shape, ctx)}>
 				<RichText value={props.richText} />
 			</div>
 		)
 	}
+}
+
+function noteBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
+	const props = propsOf(shape)
+	const abs = absolutePosition(shape, ctx.byId)
+	const height = NOTE_SIZE + Number(props.growY ?? 0)
+	return {
+		position: 'absolute',
+		left: abs.x,
+		top: abs.y,
+		width: NOTE_SIZE,
+		height,
+		padding: 16,
+		boxSizing: 'border-box',
+		background: noteFillColor(ctx, String(props.color ?? 'yellow')),
+		boxShadow:
+			'0 4.49273px 5px -5px rgba(15, 23, 31, 0.6), 0 7.55087px 9.55087px -7.0436px rgba(15, 23, 31, 0.35), inset 0 48px 10px -10px rgba(15, 23, 44, 0.03)',
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'center',
+		textAlign: 'center',
+		fontFamily: "'Shantell Sans Informal', cursive",
+		fontWeight: 400,
+		fontSize: NOTE_FONT_SIZE[(props.size as keyof typeof NOTE_FONT_SIZE) ?? 'm'] ?? NOTE_FONT_SIZE.m,
+		lineHeight: `${NOTE_LINE_HEIGHT[(props.size as keyof typeof NOTE_LINE_HEIGHT) ?? 'm'] ?? NOTE_LINE_HEIGHT.m}px`,
+		color: inkColor(ctx, String(props.labelColor ?? 'black')),
+		whiteSpace: 'pre-wrap',
+		overflowWrap: 'break-word',
+		transform: `rotate(${abs.rotation}rad)`,
+		transformOrigin: `${NOTE_SIZE / 2}px ${height / 2}px`,
+		pointerEvents: 'none',
+	}
+}
+
+function textBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
+	const props = propsOf(shape)
+	const abs = absolutePosition(shape, ctx.byId)
+	return {
+		position: 'absolute',
+		left: abs.x,
+		top: abs.y,
+		width: Number(props.w ?? 328),
+		minHeight: shapeHeight(shape),
+		padding: 16,
+		boxSizing: 'border-box',
+		fontFamily: fontOf(props),
+		fontSize: textSizeOf(props),
+		fontWeight: props.font === 'sans' ? 500 : 400,
+		lineHeight: `${Math.round(textSizeOf(props) * (4 / 3))}px`,
+		color: inkColor(ctx, String(props.color ?? 'black')),
+		textAlign: (String(props.textAlign ?? 'start') as CSSProperties['textAlign']) ?? 'start',
+		whiteSpace: 'pre-wrap',
+		overflowWrap: 'break-word',
+		transform: `rotate(${abs.rotation}rad)`,
+		transformOrigin: '0 0',
+		pointerEvents: 'none',
+	}
+}
+
+/** The page-space box a text or note shape renders its text in; the text editor reuses it. */
+export function editableBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
+	return shape.type === 'note' ? noteBoxStyle(shape, ctx) : textBoxStyle(shape, ctx)
+}
+
+/** Where a new text shape goes so that its caret lands on `point`. */
+export function textOriginFor(point: Point, size: string): Point {
+	const fontSize = TEXT_SIZE[size as keyof typeof TEXT_SIZE] ?? TEXT_SIZE.m
+	return { x: point.x - 16, y: point.y - 16 - Math.round(fontSize * (4 / 3)) / 2 }
 }
 
 class TextUtil extends ShapeUtil {
@@ -387,30 +456,8 @@ class TextUtil extends ShapeUtil {
 
 	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
 		const props = propsOf(shape)
-		const abs = absolutePosition(shape, ctx.byId)
-		const width = Number(props.w ?? 328)
-		const style: CSSProperties = {
-			position: 'absolute',
-			left: abs.x,
-			top: abs.y,
-			width,
-			minHeight: shapeHeight(shape),
-			padding: 16,
-			boxSizing: 'border-box',
-			fontFamily: fontOf(props),
-			fontSize: textSizeOf(props),
-			fontWeight: props.font === 'sans' ? 500 : 400,
-			lineHeight: `${Math.round(textSizeOf(props) * (4 / 3))}px`,
-			color: inkColor(ctx, String(props.color ?? 'black')),
-			textAlign: (String(props.textAlign ?? 'start') as CSSProperties['textAlign']) ?? 'start',
-			whiteSpace: 'pre-wrap',
-			overflowWrap: 'break-word',
-			transform: `rotate(${abs.rotation}rad)`,
-			transformOrigin: '0 0',
-			pointerEvents: 'none',
-		}
 		return (
-			<div key={shape.id} style={style}>
+			<div key={shape.id} style={textBoxStyle(shape, ctx)}>
 				<RichText value={props.richText} />
 			</div>
 		)
@@ -620,19 +667,9 @@ class LineUtil extends ShapeUtil {
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
 		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		const width = LINE_STROKE[(props.size as keyof typeof LINE_STROKE) ?? 'm'] ?? LINE_STROKE.m
-		const sketch = sketchFilterFor(props.dash)
-		const region = sketchRegion(points)
-		const path = <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArrayFor(props.dash)} />
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
-				{sketch ? (
-					<g filter={sketch}>
-						{/* A transparent box gives a horizontal or vertical stroke a
-						    non-zero filter region; otherwise objectBoundingBox hides it. */}
-						<rect x={region.x} y={region.y} width={region.w} height={region.h} fill="transparent" />
-						{path}
-					</g>
-				) : path}
+				<path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArrayFor(props.dash)} />
 			</g>
 		)
 	}
@@ -1161,19 +1198,12 @@ class ArrowUtil extends ShapeUtil {
 		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		const strokeWidth = arrowStrokeWidth(props)
 		const dashArray = dashArrayFor(props.dash)
-		const sketch = sketchFilterFor(props.dash)
-		const region = sketchRegion(geometry.points.length > 1 ? geometry.points : [geometry.start, geometry.end])
 		const startFrom = geometry.points[1] ?? geometry.end
 		const endFrom = geometry.points[geometry.points.length - 2] ?? geometry.start
 		const pathElement = <path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArray} />
 		return (
 			<g key={shape.id} data-shape-id={shape.id}>
-				{sketch ? (
-					<g filter={sketch}>
-						<rect x={region.x} y={region.y} width={region.w} height={region.h} fill="transparent" />
-						{pathElement}
-					</g>
-				) : pathElement}
+				{pathElement}
 				{arrowheadElement(String(props.arrowheadStart ?? 'none'), geometry.start, startFrom, color, strokeWidth)}
 				{arrowheadElement(String(props.arrowheadEnd ?? 'arrow'), geometry.end, endFrom, color, strokeWidth)}
 			</g>

@@ -20,7 +20,7 @@ import { getIndexAbove } from '@tldraw/utils'
 import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, toolStyle, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
-import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
+import { arrowGeometry, shapeBounds, textOriginFor } from '../render/shapeUtils.tsx'
 
 type Drag =
 	| { mode: 'pan'; startX: number; startY: number; camera: Camera; right?: boolean }
@@ -62,6 +62,20 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const drag = useRef<Drag | null>(null)
 	const [marquee, setMarquee] = useState<Box | null>(null)
 	const [editingId, setEditingId] = useState<string | null>(null)
+	// Whether the edited text shape was just placed, so it hugs what is typed.
+	const [editingGrows, setEditingGrows] = useState(false)
+	const startEditing = (id: string, grows = false) => {
+		setEditingGrows(grows)
+		setEditingId(id)
+	}
+	const placeText = (point: Point) => {
+		const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+		const style = toolStyle(editor, 'text')
+		const created = withOpacity(createTextShape(textOriginFor(point, String(style.size ?? 'm')), pageId, index, style))
+		editor.run(() => editor.store.put([created]))
+		editor.selection.select([created.id])
+		startEditing(created.id, true)
+	}
 	const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
 	const [laser, setLaser] = useState<Point[] | null>(null)
 	const [arrowPreview, setArrowPreview] = useState<{ start: Point; end: Point } | null>(null)
@@ -173,11 +187,15 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onDoubleClick = (event: React.MouseEvent) => {
 		if (event.button !== 0) return
-		const hit = hitTest(scene, pagePoint(event), 8 / camera.z)
+		const point = pagePoint(event)
+		const hit = hitTest(scene, point, 8 / camera.z)
 		if (hit && (hit.type === 'text' || hit.type === 'note' || hit.type === 'media-card')) {
 			editor.selection.select([hit.id])
-			setEditingId(hit.id)
+			startEditing(hit.id)
+			return
 		}
+		// Double-clicking empty canvas with the select tool starts a text, as in the reference.
+		if (!hit && tool === 'select') placeText(point)
 	}
 
 	const capture = (event: React.PointerEvent) => {
@@ -365,6 +383,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onPointerDown = (event: React.PointerEvent) => {
 		setContextMenu(null)
+		// The pointerdown default is prevented below, so the editor would keep
+		// focus; clicking the canvas ends editing like in the reference.
+		if (editingId && document.activeElement instanceof HTMLElement) document.activeElement.blur()
 		if (event.button === 2) {
 			event.preventDefault()
 			rightDragMoved.current = false
@@ -382,10 +403,21 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		const point = pagePoint(event)
-		if (tool === 'note' || tool === 'text' || tool.startsWith('geo:')) {
+		if (tool === 'text') {
+			const hit = hitTest(scene, point, 8 / camera.z)
+			if (hit?.type === 'text') {
+				editor.selection.select([hit.id])
+				startEditing(hit.id)
+			} else {
+				placeText(point)
+			}
+			endTool()
+			return
+		}
+		if (tool === 'note' || tool.startsWith('geo:')) {
 			const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
 			const style = toolStyle(editor, tool)
-			const created = withOpacity(tool === 'note' ? createNoteShape(point, pageId, index, style) : tool === 'text' ? createTextShape(point, pageId, index, style) : createGeoShape(point, pageId, index, tool.slice(4), style))
+			const created = withOpacity(tool === 'note' ? createNoteShape(point, pageId, index, style) : createGeoShape(point, pageId, index, tool.slice(4), style))
 			if (tool.startsWith('geo:')) {
 				drag.current = { mode: 'geo', shape: created, start: point, before: snapshotStore(), moved: false }
 				editor.store.put([created])
@@ -1005,9 +1037,11 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			)}
 			{editingId && scene.byId.get(editingId) && scene.byId.get(editingId)!.type !== 'media-card' && (
 				<TextEditorOverlay
+					key={editingId}
 					shape={scene.byId.get(editingId)!}
 					editor={editor}
 					camera={camera}
+					grow={editingGrows}
 					onDone={() => setEditingId(null)}
 				/>
 			)}

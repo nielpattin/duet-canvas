@@ -88,29 +88,39 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 		</button>
 	)
 	const fillIcon = (value: string) => (
-		<span
-			aria-hidden
-			style={{
-				width: 20,
-				height: 20,
-				border: `2px solid ${ink}`,
-				borderRadius: 3,
-				background:
-					value === 'solid' ? ink : value === 'semi' ? `linear-gradient(90deg, ${ink} 50%, transparent 50%)` : 'transparent',
-				boxSizing: 'border-box',
-			}}
-		/>
+		<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" style={{ display: 'block' }}>
+			{value === 'pattern' && (
+				<>
+					<clipPath id="style-fill-pattern-clip">
+						<rect x="3.5" y="3.5" width="13" height="13" rx="2.5" />
+					</clipPath>
+					<path d="M0 10 10 0M0 16 16 0M3 19 19 3M9 19 19 9" strokeWidth="1.3" clipPath="url(#style-fill-pattern-clip)" />
+				</>
+			)}
+			<rect
+				x="3.5"
+				y="3.5"
+				width="13"
+				height="13"
+				rx="2.5"
+				fill={value === 'solid' || value === 'semi' ? 'currentColor' : 'none'}
+				fillOpacity={value === 'semi' ? 0.3 : 1}
+			/>
+		</svg>
 	)
 	const dashIcon = (value: string) => (
-		<svg width="20" height="14" viewBox="0 0 20 14" aria-hidden style={{ display: 'block', overflow: 'visible' }}>
-			<path
-				d={value === 'draw' ? 'M1 8 C4 3 6 12 9 7 S15 3 19 7' : 'M1 7 L19 7'}
-				fill="none"
-				stroke={ink}
-				strokeWidth={value === 'draw' ? 2.5 : 2}
-				strokeDasharray={value === 'dashed' ? '5 4' : value === 'dotted' ? '1 4' : undefined}
-				strokeLinecap="round"
-			/>
+		<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden fill="none" stroke="currentColor" strokeLinecap="round" style={{ display: 'block' }}>
+			{value === 'draw' ? (
+				<path d="M10.6 3.6c3.4.3 6 3 5.8 6.6-.2 3.4-3 6-6.5 5.9C6.4 16 3.7 13.3 3.8 9.9 3.9 6.4 6.8 3.5 10.4 3.8c.9.1 1.6.4 2.2.8" strokeWidth="2.2" />
+			) : (
+				<circle
+					cx="10"
+					cy="10"
+					r="6.25"
+					strokeWidth={1.8}
+					strokeDasharray={value === 'dashed' ? '4.2 2.35' : value === 'dotted' ? '0.01 3.27' : undefined}
+				/>
+			)}
 		</svg>
 	)
 	return (
@@ -120,6 +130,10 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 			onPointerDown={(event) => event.stopPropagation()}
 			onPointerUp={(event) => event.stopPropagation()}
 			onContextMenu={(event) => event.stopPropagation()}
+			// Keep focus in a text being edited, so styling it does not end editing.
+			onMouseDown={(event) => {
+				if (!(event.target as HTMLElement).closest('input')) event.preventDefault()
+			}}
 			style={{
 				position: 'absolute',
 				top: 57,
@@ -157,7 +171,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 							padding: 0,
 						}}
 					>
-						<span style={{ width: 21, height: 21, borderRadius: '50%', background: color, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.08)' }} />
+						<span style={{ width: 21, height: 21, borderRadius: '50%', background: dark && name === 'black' ? '#f1f3f5' : color, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.08)' }} />
 					</button>
 				))}
 			</div>
@@ -177,7 +191,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 			<div style={{ borderTop: '1px solid #e9ecef', paddingTop: 4 }}>
 				{has('fill') && (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
-						{['none', 'semi', 'solid'].map((value) =>
+						{['none', 'semi', 'solid', 'pattern'].map((value) =>
 							square(value, fillIcon(value), props.fill === value, () => apply('fill', value), {
 								'data-style': 'fill',
 								'data-value': value,

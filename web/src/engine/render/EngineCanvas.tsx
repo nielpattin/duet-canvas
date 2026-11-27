@@ -74,6 +74,8 @@ export function EngineCanvas({
 	let selectedRotation: number | null = null
 	for (const shape of scene.ordered) {
 		if (!selectedIds.includes(shape.id)) continue
+		// Like the reference, the shape being edited shows no selection box.
+		if (shape.id === editingId) continue
 		if (selectedIds.length === 1) selectedRotation = shape.rotation
 		if (singleArrow) continue
 		const bounds = shapeBounds(shape, ctx)
@@ -156,12 +158,6 @@ export function EngineCanvas({
 				))}
 			</svg>
 			<svg className="engine-svg" width={width} height={height}>
-				<defs>
-					<filter id="engine-sketch" x="-10%" y="-10%" width="120%" height="120%">
-						<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" result="noise" />
-						<feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
-					</filter>
-				</defs>
 				<g transform={svgTransform}>
 					{visible.map((shape) => {
 						const util = getShapeUtil(shape)

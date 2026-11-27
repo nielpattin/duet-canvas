@@ -5,23 +5,8 @@ import Link from '@tiptap/extension-link'
 import Underline from '@tiptap/extension-underline'
 import type { TLShape } from '@tldraw/tlschema'
 import type { CanvasEditor } from '../editor.ts'
-import { absolutePosition } from '../render/shapeUtils.tsx'
-
-const SIZE = { s: 16, m: 18, l: 22 } as const
-const NOTE_COLORS: Record<string, string> = {
-	yellow: '#fed49a',
-	orange: '#ffc078',
-	green: '#b2f2bb',
-	blue: '#a5d8ff',
-	red: '#ffc9c9',
-	'light-red': '#ffc9c9',
-	'light-violet': '#e5dbff',
-	'light-blue': '#d0ebff',
-	'light-green': '#d3f9d8',
-	violet: '#d0bfff',
-	grey: '#dee2e6',
-	white: '#ffffff',
-}
+import { useValue } from '@tldraw/state-react'
+import { absolutePosition, editableBoxStyle, textOf } from '../render/shapeUtils.tsx'
 
 export function CaptionEditorOverlay({
 	shape,
@@ -95,28 +80,32 @@ export function TextEditorOverlay({
 	shape,
 	editor,
 	camera,
+	grow,
 	onDone,
 }: {
 	shape: TLShape
 	editor: CanvasEditor
 	camera: { x: number; y: number; z: number }
+	/** A text shape just placed by the user: it hugs its text instead of wrapping. */
+	grow: boolean
 	onDone: () => void
 }) {
 	const saved = useRef(false)
-	const props = shape.props as Record<string, unknown>
-	const note = shape.type === 'note'
-	const width = note ? 200 : Number(props.w ?? 328)
-	const fontSize = note ? 22 : (SIZE[(props.size as keyof typeof SIZE) ?? 'm'] ?? SIZE.m)
-	const lineHeight = note ? 30 : Math.round(fontSize * (4 / 3))
+	const box = useRef<HTMLDivElement | null>(null)
+	const scheme = useValue(editor.colorScheme)
+	const theme = scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
 	const byId = new Map<string, TLShape>()
 	for (const record of editor.store.allRecords()) {
 		if (record.typeName === 'shape') byId.set(record.id, record as TLShape)
 	}
-	const position = absolutePosition(shape, byId)
+	// The same box, font and colour the shape renders with, so the text does
+	// not change when editing ends.
+	const style = editableBoxStyle(shape, { byId, bindings: [], assets: new Map(), theme })
+	const growing = grow && shape.type === 'text'
 
 	const tiptap = useEditor({
 		extensions: [StarterKit, Underline, Link.configure({ openOnClick: false })],
-		content: props.richText as object,
+		content: (shape.props as Record<string, unknown>).richText as object,
 		autofocus: 'end',
 		onBlur: () => save(),
 	})
@@ -125,59 +114,62 @@ export function TextEditorOverlay({
 		if (saved.current) return
 		saved.current = true
 		const content = tiptap?.getJSON()
-		if (!content) {
+		const current = editor.store.get(shape.id) as TLShape | undefined
+		if (!content || !current) {
 			onDone()
 			return
 		}
-		const current = editor.store.get(shape.id) as TLShape | undefined
-		if (current) {
-			const meta = current.meta as { kind?: string; status?: string; answeredBy?: string }
-			const nextMeta = meta.kind === 'mark' && meta.status === 'answered' ? { ...meta, status: 'open', answeredBy: undefined } : meta
-			editor.run(() => {
-				editor.store.put([{ ...current, meta: nextMeta, props: { ...(current.props as object), richText: content } } as TLShape])
-			})
+		if (current.type === 'text' && !textOf(content).trim()) {
+			// An empty text shape is removed, as in the reference.
+			const bindingIds = editor.store
+				.allRecords()
+				.filter((record) => record.typeName === 'binding' && ((record as { toId?: string }).toId === current.id || (record as { fromId?: string }).fromId === current.id))
+				.map((record) => record.id)
+			editor.run(() => editor.store.remove([current.id, ...bindingIds] as TLShape['id'][]))
+			editor.selection.clear()
+			onDone()
+			return
 		}
+		const meta = current.meta as { kind?: string; status?: string; answeredBy?: string }
+		const nextMeta = meta.kind === 'mark' && meta.status === 'answered' ? { ...meta, status: 'open', answeredBy: undefined } : meta
+		const props: Record<string, unknown> = { ...(current.props as object), richText: content }
+		if (growing && box.current) props.w = Math.ceil(box.current.offsetWidth) + 2
+		editor.run(() => {
+			editor.store.put([{ ...current, meta: nextMeta, props } as TLShape])
+		})
 		onDone()
 	}
 
-	const left = (position.x - camera.x) * camera.z
-	const top = (position.y - camera.y) * camera.z
 	return (
 		<div
 			data-editor-overlay={shape.id}
-			onPointerDown={(event) => event.stopPropagation()}
-			onPointerUp={(event) => event.stopPropagation()}
-			onDoubleClick={(event) => event.stopPropagation()}
 			style={{
 				position: 'absolute',
-				left,
-				top,
-				width: width * camera.z,
-				height: note ? 200 * camera.z : undefined,
-				padding: 16 * camera.z,
-				boxSizing: 'border-box',
-				background: note ? NOTE_COLORS[String(props.color ?? 'yellow')] : 'transparent',
-				boxShadow: note ? '0 4.49px 5px -5px rgba(15,23,31,0.6), 0 7.55px 9.55px -7.04px rgba(15,23,31,0.35)' : 'none',
-				fontFamily: note || props.font === 'draw' ? "'Shantell Sans', cursive" : "'IBM Plex Sans', sans-serif",
-				fontWeight: note || props.font === 'draw' ? 500 : 400,
-				fontSize: fontSize * camera.z,
-				lineHeight: `${lineHeight * camera.z}px`,
-				textAlign: note ? 'center' : (String(props.textAlign ?? 'start') as 'start' | 'center' | 'end'),
-				color: '#1d1d1d',
-				transform: `rotate(${position.rotation}rad)`,
-				transformOrigin: 'center',
+				left: 0,
+				top: 0,
+				transform: `translate(${-camera.x * camera.z}px, ${-camera.y * camera.z}px) scale(${camera.z})`,
+				transformOrigin: '0 0',
 				zIndex: 3,
-			}}
-			onKeyDown={(event) => {
-				if (event.key === 'Escape') {
-					event.preventDefault()
-					event.stopPropagation()
-					save()
-				}
+				pointerEvents: 'none',
 			}}
 		>
-			<style>{`.engine-interaction .ProseMirror { outline: none; min-height: 1em; white-space: pre-wrap; }`}</style>
-			<EditorContent editor={tiptap} />
+			<div
+				ref={box}
+				className="engine-text-editor"
+				onPointerDown={(event) => event.stopPropagation()}
+				onPointerUp={(event) => event.stopPropagation()}
+				onDoubleClick={(event) => event.stopPropagation()}
+				onKeyDown={(event) => {
+					if (event.key === 'Escape') {
+						event.preventDefault()
+						event.stopPropagation()
+						save()
+					}
+				}}
+				style={{ ...style, pointerEvents: 'all', cursor: 'text', ...(growing ? { width: 'max-content', minWidth: 40, whiteSpace: 'pre' } : {}) }}
+			>
+				<EditorContent editor={tiptap} />
+			</div>
 		</div>
 	)
 }

@@ -156,6 +156,67 @@ function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
 			</svg>
 		)
 	}
+	if (id === 'menu') {
+		return (
+			<svg {...common}>
+				<circle cx="10" cy="4.5" r="1.3" fill="currentColor" stroke="none" />
+				<circle cx="10" cy="10" r="1.3" fill="currentColor" stroke="none" />
+				<circle cx="10" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+			</svg>
+		)
+	}
+	if (id === 'undo') {
+		return (
+			<svg {...common}>
+				<path d="M7.5 5 4 8.5 7.5 12" />
+				<path d="M4.5 8.5h7.25a4.25 4.25 0 010 8.5H9" />
+			</svg>
+		)
+	}
+	if (id === 'redo') {
+		return (
+			<svg {...common}>
+				<path d="M12.5 5 16 8.5 12.5 12" />
+				<path d="M15.5 8.5H8.25a4.25 4.25 0 000 8.5H11" />
+			</svg>
+		)
+	}
+	if (id === 'trash') {
+		return (
+			<svg {...common}>
+				<path d="M4 6h12M8 6V4.5h4V6M5.5 6l.8 10.2a1 1 0 001 .8h5.4a1 1 0 001-.8L14.5 6M8.5 9v5M11.5 9v5" />
+			</svg>
+		)
+	}
+	if (id === 'duplicate') {
+		return (
+			<svg {...common}>
+				<rect x="7" y="7" width="9.5" height="9.5" rx="1.5" />
+				<path d="M13 7V5a1.5 1.5 0 00-1.5-1.5h-6A1.5 1.5 0 004 5v6a1.5 1.5 0 001.5 1.5H7" />
+			</svg>
+		)
+	}
+	if (id === 'minus') {
+		return (
+			<svg {...common}>
+				<path d="M5 10h10" />
+			</svg>
+		)
+	}
+	if (id === 'plus') {
+		return (
+			<svg {...common}>
+				<path d="M5 10h10M10 5v10" />
+			</svg>
+		)
+	}
+	if (id === 'check') {
+		return (
+			<svg {...common}>
+				<path d="M5 10.5 8.5 14 15 6.5" />
+			</svg>
+		)
+	}
 	if (id === 'lock') {
 		return (
 			<svg {...common}>
@@ -246,7 +307,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	return (
 		<>
 			<div data-engine-topbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={chromeBar({ left: 12, top: 10 })}>
-				<button onClick={() => setMenu((value) => !value)} title="Menu" aria-label="Menu" style={iconButton}>☰</button>
+				<button onClick={() => setMenu((value) => !value)} title="Menu" aria-label="Menu" className="engine-chrome-icon" style={iconButton}><ToolIcon id="menu" size={18} /></button>
 				<select
 					value={pageId}
 					onChange={(event) => editor.currentPageId.set(event.target.value as typeof pageId)}
@@ -255,19 +316,14 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				>
 					{pages.map((page) => <option key={page.id} value={page.id}>{page.name}</option>)}
 				</select>
-				<button onClick={() => editor.undo()} title="Undo" aria-label="Undo" style={iconButton}>↶</button>
-				<button onClick={() => editor.redo()} title="Redo" aria-label="Redo" style={iconButton}>↷</button>
-				<button onClick={deleteSelection} title="Delete" aria-label="Delete" style={iconButton}>
-					<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11M9 9v5M11 9v5" /></svg>
-				</button>
-				<button onClick={duplicate} title="Duplicate" aria-label="Duplicate" style={iconButton}>
-					<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="4" y="4" width="9" height="9" rx="1" /><path d="M7 7h9v9H7z" /></svg>
-				</button>
+				<button onClick={() => editor.undo()} title="Undo" aria-label="Undo" className="engine-chrome-icon" style={iconButton}><ToolIcon id="undo" size={18} /></button>
+				<button onClick={() => editor.redo()} title="Redo" aria-label="Redo" className="engine-chrome-icon" style={iconButton}><ToolIcon id="redo" size={18} /></button>
+				<button onClick={deleteSelection} title="Delete" aria-label="Delete" className="engine-chrome-icon" disabled={!selection.length} style={{ ...iconButton, opacity: selection.length ? 1 : 0.4 }}><ToolIcon id="trash" size={18} /></button>
+				<button onClick={duplicate} title="Duplicate" aria-label="Duplicate" className="engine-chrome-icon" disabled={!selection.length} style={{ ...iconButton, opacity: selection.length ? 1 : 0.4 }}><ToolIcon id="duplicate" size={18} /></button>
 			</div>
 			<div data-engine-status data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8, alignItems: 'center', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }}>
 				<span data-open-marks={markCount} onClick={() => { const mark = openMarks[0]; if (!mark) return; editor.selection.select([mark.id]); const box = { x: mark.x, y: mark.y, w: 200, h: 200 }; const current = editor.camera.get(); editor.camera.set({ ...current, x: box.x + box.w / 2 - window.innerWidth / 2, y: box.y + box.h / 2 - window.innerHeight / 2 }) }} style={{ ...pill, borderColor: markCount > 0 ? '#e0457b' : '#e5e7eb', color: markCount > 0 ? '#e0457b' : '#1d1d1d' }}>{itemCount} items · {markCount} open marks</span>
 				<ChatToggle />
-				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
 			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', height: 48, boxSizing: 'border-box', display: 'flex', gap: 4, padding: 4, maxWidth: 'calc(100vw - 24px)', overflow: 'visible', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
 				{TOOLS.map(([id, label]) => (
@@ -295,19 +351,24 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				</div>
 			)}
 			<div data-engine-zoom data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({}), left: 12, bottom: 14, top: undefined }}>
-				<button onClick={() => zoom(1 / 1.2)} title="Zoom out" aria-label="Zoom out" style={iconButton}>−</button>
-				<button onClick={() => editor.camera.set({ x: 0, y: 0, z: 1 })} title="Reset zoom" style={{ ...iconButton, minWidth: 48 }}>{Math.round(camera.z * 100)}%</button>
-				<button onClick={() => zoom(1.2)} title="Zoom in" aria-label="Zoom in" style={iconButton}>+</button>
+				<button onClick={() => zoom(1 / 1.2)} title="Zoom out" aria-label="Zoom out" className="engine-chrome-icon" style={iconButton}><ToolIcon id="minus" size={16} /></button>
+				<button onClick={() => editor.camera.set({ x: 0, y: 0, z: 1 })} title="Reset zoom" className="engine-chrome-icon" style={{ ...iconButton, minWidth: 48 }}>{Math.round(camera.z * 100)}%</button>
+				<button onClick={() => zoom(1.2)} title="Zoom in" aria-label="Zoom in" className="engine-chrome-icon" style={iconButton}><ToolIcon id="plus" size={16} /></button>
 			</div>
 			{menu && (
-				<div data-engine-menu data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '5px' }), top: 48, left: 12, display: 'grid', gap: 2, minWidth: 190 }}>
-					<button onClick={newPage} style={menuButton}>New page</button>
-					<button onClick={() => setTheme('light')} style={menuButton}>Light theme {scheme === 'light' ? '✓' : ''}</button>
-					<button onClick={() => setTheme('dark')} style={menuButton}>Dark theme {scheme === 'dark' ? '✓' : ''}</button>
-					<button onClick={() => setTheme('system')} style={menuButton}>System theme {scheme === 'system' ? '✓' : ''}</button>
-					<button onClick={() => { editor.isToolLocked.set(!locked); setMenu(false) }} style={menuButton}>Tool lock {locked ? '✓' : ''}</button>
-					<button onClick={exportJson} style={menuButton}>Export JSON</button>
-					<button onClick={() => { setHelp(true); setMenu(false) }} style={menuButton}>Keyboard shortcuts</button>
+				<div data-engine-menu data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '4px' }), top: 52, left: 12, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, minWidth: 220, borderRadius: 11, boxShadow: '0 8px 24px rgba(15,23,31,0.16)' }}>
+					<MenuItem label="New page" onClick={newPage} />
+					<MenuItem label="Export JSON" onClick={exportJson} />
+					<MenuSeparator dark={dark} />
+					<MenuGroup label="Preferences" />
+					<MenuItem label="Tool lock" shortcut="Shift + L" checked={locked} onClick={() => { editor.isToolLocked.set(!locked); setMenu(false) }} />
+					<MenuSeparator dark={dark} />
+					<MenuGroup label="Theme" />
+					<MenuItem label="Light" checked={scheme === 'light'} onClick={() => setTheme('light')} />
+					<MenuItem label="Dark" checked={scheme === 'dark'} onClick={() => setTheme('dark')} />
+					<MenuItem label="System" checked={scheme === 'system'} onClick={() => setTheme('system')} />
+					<MenuSeparator dark={dark} />
+					<MenuItem label="Keyboard shortcuts" onClick={() => { setHelp(true); setMenu(false) }} />
 				</div>
 			)}
 			{help && (
@@ -347,10 +408,28 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	)
 }
 
+function MenuItem({ label, shortcut, checked, onClick }: { label: string; shortcut?: string; checked?: boolean; onClick: () => void }) {
+	return (
+		<button onClick={onClick} className="engine-menu-item" role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={checked} style={menuButton}>
+			<span style={{ width: 16, display: 'grid', placeItems: 'center' }}>{checked && <ToolIcon id="check" size={14} />}</span>
+			<span style={{ flex: 1 }}>{label}</span>
+			{shortcut && <span style={{ opacity: 0.55, fontSize: 12 }}>{shortcut}</span>}
+		</button>
+	)
+}
+
+function MenuGroup({ label }: { label: string }) {
+	return <div style={{ padding: '6px 10px 2px 34px', font: '600 11px IBM Plex Sans, sans-serif', color: '#868e96', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
+}
+
+function MenuSeparator({ dark }: { dark: boolean }) {
+	return <div aria-hidden style={{ height: 1, margin: '4px 6px', background: dark ? '#343a40' : '#e9ecef' }} />
+}
+
 function chromeBar({ left, top, padding = '4px 6px' }: { left?: number; top?: number; padding?: string }) {
 	return { position: 'absolute' as const, left, top, display: 'flex' as const, alignItems: 'center' as const, gap: 2, padding, background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 9, boxShadow: '0 2px 8px rgba(15,23,31,0.08)', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }
 }
-const iconButton = { border: 'none', background: 'transparent', cursor: 'pointer', padding: '4px 6px', borderRadius: 5, font: '14px IBM Plex Sans, sans-serif', color: '#495057' }
+const iconButton = { border: 'none', background: 'transparent', cursor: 'pointer', height: 32, minWidth: 32, padding: '0 7px', borderRadius: 6, display: 'grid', placeItems: 'center', font: '13px IBM Plex Sans, sans-serif', color: '#495057' }
 const toolButton = { width: 44, height: 38, border: 'none', borderRadius: 8, display: 'grid', placeItems: 'center', cursor: 'pointer' }
 const pill = { padding: '6px 10px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 9, boxShadow: '0 2px 8px rgba(15,23,31,0.08)', font: '12px IBM Plex Sans, sans-serif', cursor: 'pointer' }
-const menuButton = { border: 'none', background: 'transparent', textAlign: 'left' as const, padding: '7px 8px', borderRadius: 5, cursor: 'pointer', font: '13px IBM Plex Sans, sans-serif' }
+const menuButton = { border: 'none', background: 'transparent', textAlign: 'left' as const, padding: '0 10px 0 8px', height: 34, borderRadius: 7, cursor: 'pointer', font: '13px IBM Plex Sans, sans-serif', display: 'flex', alignItems: 'center', gap: 10 }

@@ -41,12 +41,33 @@
 	text-rendering: auto;
 }
 
+.engine-text-editor .ProseMirror {
+	outline: none;
+	min-height: 1em;
+}
+
+.engine-text-editor .ProseMirror p {
+	margin: 0;
+}
+
 .engine-selection {
 	pointer-events: none;
 }
 
 .engine-tool-button {
 	position: relative;
+}
+
+.engine-menu-item:hover,
+.engine-chrome-icon:not(:disabled):hover,
+[data-style-panel] button:hover {
+	background-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-dark='true'] .engine-menu-item:hover,
+[data-dark='true'] .engine-chrome-icon:not(:disabled):hover,
+[data-dark='true'][data-style-panel] button:hover {
+	background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .engine-tool-button[data-tooltip]::after {
@@ -96,13 +117,10 @@
 [data-dark='true'][data-engine-topbar] button,
 [data-dark='true'][data-engine-topbar] select,
 [data-dark='true'][data-engine-status] button,
+[data-dark='true'][data-engine-zoom] button,
 [data-dark='true'][data-engine-menu] button,
 [data-dark='true'][data-style-panel] button {
 	color: #f1f3f5 !important;
-}
-[data-dark='true'][data-style-panel] [data-style] {
-	background: #2b2b2b !important;
-	border-color: #495057 !important;
 }
 [data-dark='true'][data-engine-help] > div,
 [data-dark='true'][data-engine-toast] {
