@@ -47,3 +47,11 @@ a regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 - Grid phase and theme palettes need the camera-aware CSS.
 
 This is a static-renderer checkpoint, not a visual parity pass.
+
+## Live engine app
+
+`/engine-app.html` mounts the same renderer over the new sync client and room.
+It loads the server snapshot, applies remote updates, and shows the real canvas
+including uploaded media. Evidence: `parity/spikes/engine-app.png`.
+
+It has no toolbar, selection, tools or editing yet; the camera is fixed at 1:1.

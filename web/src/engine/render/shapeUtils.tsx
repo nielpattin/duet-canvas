@@ -4,6 +4,7 @@ import { arrowheadPath, terminalPoint } from '../geometry/arrow.ts'
 import type { Box, Point } from '../model/geometry.ts'
 import { CAPTION_H } from '../model/mediaCard.ts'
 import { RichText } from './RichText.tsx'
+import { measureTextHeight } from './measureText.ts'
 
 type Props = Record<string, unknown>
 
@@ -96,12 +97,15 @@ function shapeHeight(shape: TLShape): number {
 	if (shape.type === 'note') return NOTE_SIZE + Number(props.growY ?? 0)
 	if (shape.type === 'text') {
 		const width = Number(props.w ?? 328) - 32
-		const text = textOf(props.richText)
 		const size = textSizeOf(props)
 		const lineHeight = Math.round(size * (4 / 3))
-		const perLine = Math.max(1, Math.floor(width / (size * 0.55)))
-		const lines = text.split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / perLine)), 0)
-		return lines * lineHeight + 32
+		return measureTextHeight({
+			text: textOf(props.richText).trimEnd(),
+			width,
+			fontSize: size,
+			fontFamily: fontOf(props),
+			lineHeight,
+		}) + 32
 	}
 	if (shape.type === 'media-card') return Number(props.h ?? 0) + CAPTION_H
 	return Number(props.h ?? 0)
@@ -753,7 +757,7 @@ class ArrowUtil extends ShapeUtil {
 
 	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
 		const props = propsOf(shape)
-		const text = textOf(props.richText)
+		const text = textOf(props.richText).trim()
 		if (!text) return null
 		const { start, end } = arrowEndpoints(shape, ctx)
 		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
@@ -778,7 +782,15 @@ class ArrowUtil extends ShapeUtil {
 					pointerEvents: 'none',
 				}}
 			>
-				<RichText value={props.richText} />
+				{text.length > 6 ? (
+					<>
+						{text.slice(0, 6)}
+						<wbr />
+						{text.slice(6)}
+					</>
+				) : (
+					text
+				)}
 			</div>
 		)
 	}

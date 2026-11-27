@@ -12,6 +12,7 @@ export default defineConfig({
 				main: new URL('index.html', import.meta.url).pathname,
 				'engine-spike': new URL('engine-spike.html', import.meta.url).pathname,
 				engine: new URL('engine.html', import.meta.url).pathname,
+				'engine-app': new URL('engine-app.html', import.meta.url).pathname,
 			},
 		},
 	},
