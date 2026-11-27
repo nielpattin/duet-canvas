@@ -169,6 +169,17 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				</div>
 			)}
 			{toast && <div data-engine-toast data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', bottom: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 9, ...pill, cursor: 'default' }}>{toast}</div>}
+			<input
+				ref={fileInput}
+				type="file"
+				accept="image/png,image/jpeg,image/gif,image/webp"
+				style={{ display: 'none' }}
+				onChange={(event) => {
+					const file = event.currentTarget.files?.[0]
+					if (file) window.dispatchEvent(new CustomEvent('duet-add-image', { detail: file }))
+					event.currentTarget.value = ''
+				}}
+			/>
 		</>
 	)
 }

@@ -35,7 +35,7 @@ export function EngineApp() {
 	const viewport = useViewportSize()
 
 	useMountEffect(() => {
-		type Saved = { pageId?: string; camera?: { x: number; y: number; z: number } }
+		type Saved = { pageId?: string; camera?: { x: number; y: number; z: number }; colorScheme?: 'light' | 'dark' | 'system' }
 		const saved: Saved = (() => {
 			try {
 				return JSON.parse(localStorage.getItem('duet-canvas:engine-state') ?? '{}') as Saved
@@ -43,6 +43,10 @@ export function EngineApp() {
 				return {}
 			}
 		})()
+		if (saved.colorScheme) {
+			editor.colorScheme.set(saved.colorScheme)
+			setDarkMode(saved.colorScheme === 'dark' || (saved.colorScheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+		}
 		let restored = false
 		let scheduled = false
 		const pushContext = () => {
@@ -63,7 +67,7 @@ export function EngineApp() {
 			})
 		}
 		const saveState = () => {
-			localStorage.setItem('duet-canvas:engine-state', JSON.stringify({ pageId: editor.currentPageId.get(), camera: editor.camera.get() }))
+			localStorage.setItem('duet-canvas:engine-state', JSON.stringify({ pageId: editor.currentPageId.get(), camera: editor.camera.get(), colorScheme: editor.colorScheme.get() }))
 			pushContext()
 		}
 		window.addEventListener('beforeunload', saveState)

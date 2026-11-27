@@ -49,6 +49,7 @@ type Drag =
 	| { mode: 'freehand'; shape: TLShape; points: Point[]; highlight: boolean; before: Map<string, TLRecord> }
 	| { mode: 'line'; shape: TLShape; start: Point; before: Map<string, TLRecord> }
 	| { mode: 'frame'; shape: TLShape; start: Point; before: Map<string, TLRecord> }
+	| { mode: 'geo'; shape: TLShape; start: Point; before: Map<string, TLRecord>; moved: boolean }
 	| { mode: 'erase'; before: Map<string, TLRecord> }
 	| { mode: 'laser' }
 
@@ -288,9 +289,16 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		if (tool === 'note' || tool === 'text' || tool.startsWith('geo:')) {
 			const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
 			const created = tool === 'note' ? createNoteShape(point, pageId, index) : tool === 'text' ? createTextShape(point, pageId, index) : createGeoShape(point, pageId, index, tool.slice(4))
+			if (tool.startsWith('geo:')) {
+				drag.current = { mode: 'geo', shape: created, start: point, before: snapshotStore(), moved: false }
+				editor.store.put([created])
+				editor.selection.select([created.id])
+				capture(event)
+				return
+			}
 			editor.run(() => editor.store.put([created]))
 			editor.selection.select([created.id])
-			if (tool === 'note' || tool === 'text') setEditingId(created.id)
+			setEditingId(created.id)
 			endTool()
 			return
 		}
@@ -463,6 +471,18 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			}
 			return
 		}
+		if (current.mode === 'geo') {
+			const point = pagePoint(event)
+			if (!current.moved && Math.hypot(point.x - current.start.x, point.y - current.start.y) < 3) return
+			current.moved = true
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			if (latest) {
+				const x = Math.min(current.start.x, point.x)
+				const y = Math.min(current.start.y, point.y)
+				editor.store.put([{ ...latest, x, y, props: { ...(latest.props as object), w: Math.max(1, Math.abs(point.x - current.start.x)), h: Math.max(1, Math.abs(point.y - current.start.y)) } } as TLShape])
+			}
+			return
+		}
 		if (current.mode === 'line') {
 			const latest = editor.store.get(current.shape.id) as TLShape | undefined
 			if (latest) editor.store.put([updateLine(latest, pagePoint(event))])
@@ -545,6 +565,20 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				recordAllChanges(current.before)
 				editor.selection.select([current.shape.id])
 			}
+			endTool()
+			release(event)
+			return
+		}
+		if (current?.mode === 'geo') {
+			const latest = editor.store.get(current.shape.id) as TLShape | undefined
+			if (latest && current.moved) {
+				const point = pagePoint(event)
+				const x = Math.min(current.start.x, point.x)
+				const y = Math.min(current.start.y, point.y)
+				editor.store.put([{ ...latest, x, y, props: { ...(latest.props as object), w: Math.max(1, Math.abs(point.x - current.start.x)), h: Math.max(1, Math.abs(point.y - current.start.y)) } } as TLShape])
+			}
+			recordAllChanges(current.before)
+			editor.selection.select([current.shape.id])
 			endTool()
 			release(event)
 			return
@@ -639,17 +673,6 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onDragOver = (event: React.DragEvent) => {
 		event.preventDefault()
-	}
-
-	const onWheel = (event: React.WheelEvent) => {
-		event.preventDefault()
-		if (event.ctrlKey || event.metaKey) {
-			const anchor = viewportPoint(event)
-			const factor = Math.exp(-event.deltaY * 0.0015)
-			editor.camera.set(zoomAtViewportPoint(camera, anchor, camera.z * factor))
-		} else {
-			editor.camera.set(panByViewport(camera, { x: -event.deltaX, y: -event.deltaY }))
-		}
 	}
 
 	const onContextMenu = (event: React.MouseEvent) => {
@@ -759,6 +782,19 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }))
 		}
 		window.addEventListener('keydown', onKeyDown)
+		const onWheel = (event: WheelEvent) => {
+			event.preventDefault()
+			const current = editor.camera.get()
+			if (event.ctrlKey || event.metaKey) {
+				const rect = container.current?.getBoundingClientRect()
+				const anchor = { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
+				const factor = Math.exp(-event.deltaY * 0.0015)
+				editor.camera.set(zoomAtViewportPoint(current, anchor, current.z * factor))
+			} else {
+				editor.camera.set(panByViewport(current, { x: -event.deltaX, y: -event.deltaY }))
+			}
+		}
+		container.current?.addEventListener('wheel', onWheel, { passive: false })
 		const onAddImage = (event: Event) => {
 			const file = (event as CustomEvent<File>).detail
 			const camera = editor.camera.get()
@@ -768,6 +804,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		window.addEventListener('paste', onPaste)
 		return () => {
 			window.removeEventListener('keydown', onKeyDown)
+			container.current?.removeEventListener('wheel', onWheel)
 			window.removeEventListener('paste', onPaste)
 			window.removeEventListener('duet-add-image', onAddImage)
 		}
@@ -783,7 +820,6 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
 			onPointerCancel={onPointerCancel}
-			onWheel={onWheel}
 			onDoubleClick={onDoubleClick}
 			onContextMenu={onContextMenu}
 			onDrop={onDrop}
