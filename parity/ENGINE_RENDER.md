@@ -9,14 +9,15 @@ with a camera, culls off-screen shapes and uses HTML for text.
 - Fixture: `web/src/engine/spike/fixture.json`, page camera `(0, 0, 1)`.
 - Viewport: `1700 x 900`.
 - Comparison crop: `(60, 60, 700, 450)` of the reference app and the engine.
-- `mean abs error`: **5.81 / 255**
-- pixels over 16 delta: **7.76%**
-- pixels over 32 delta: **4.40%**
+- `mean abs error`: **2.36 / 255**
+- pixels over 16 delta: **2.98%**
+- pixels over 32 delta: **2.02%**
 
-The first store-driven pass measured 12.23 / 10.73% / 9.66%; label wrapping,
-reference fills, rounded corners and the grid phase moved it down; the current gate
-is 5.31 / 7.35% / 3.81%. The remaining
-gap is mostly typography, arrow labels and the absent app chrome.
+The first store-driven pass measured 12.23 / 10.73% / 9.66%. Exact Shantell Sans
+Informal metrics, IBM Plex Medium for sans labels, geo stroke weights, the
+minor/major dot grid and the 0.125 px page-origin offset brought the crop to
+2.36 / 2.98% / 2.02%. The remaining gap is the reference's hand-drawn stroke
+jitter and the app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.
@@ -30,8 +31,8 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 - `ShapeUtil` base with geo, note, text, media-card, arrow and draw renderers.
 - Page traversal by parent chain; child shapes inherit absolute position.
 - Culling against the camera viewport with a page-space margin.
-- HTML text/notes/captions using the measured IBM Plex Sans and Shantell Sans
-  metrics; SVG geometry for shapes and arrows.
+- HTML text/notes/captions using IBM Plex Sans Medium and the reference's
+  Shantell Sans Informal instance; SVG geometry for shapes and arrows.
 - Terminal gap and open chevron geometry from Spike 3.
 - Circular arc routes through the reference's measured circle, start/end
   arrowhead styles, and the full start/middle/end handle set.
@@ -41,7 +42,7 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
   head/route matrix at `/engine.html?arrows=1`.
 - Draw (`d`), line (`l`), highlight (`g`), eraser (`e`), laser (`k`), frame (`f`),
   text (`t`), note (`n`), image and extra geo tools.
-- A selection style panel applies colour, fill, dash and size to the selection;
+- A reference-sized style panel applies colour, fill, dash and size to the selection;
   TipTap supplies bold/italic/underline rich-text commands while editing.
 - Draw segments decoded through the MIT `b64Vecs` data layer.
 - Media-card image/video plus caption strip.
@@ -63,15 +64,15 @@ state restores on reload, and the live app pushes `/api/context` plus a
 
 ## Gaps
 
-- Toolbar, style panel, menus, pages, zoom, chat and mark UI are not mounted.
-- `draw` uses a plain path: no pressure width, jitter or fill.
+- `draw` and geo outlines use a plain path: no reference hand-drawn jitter.
 - Elbows use rounded three-segment paths; the reference route still differs
   where shape geometry chooses a non-midpoint elbow.
 - Text marks (bold/italic/links/lists) render, but measured auto-grow and
   every TipTap mark are not complete.
 - Image/video assets, frames, lines, highlights, embeds and bookmarks have
   first-pass renderers; their reference styling is not yet checked.
-- Grid phase and theme palettes need the camera-aware CSS.
+- The strict `PARITY_SPEC.md` pixel gate is still unmet; chrome icons and
+  hand-drawn jitter remain visible differences.
 
 This is a static-renderer checkpoint, not a visual parity pass.
 
@@ -81,7 +82,7 @@ This is a static-renderer checkpoint, not a visual parity pass.
 It loads the server snapshot, applies remote updates, and shows the real canvas
 including uploaded media. Evidence: `parity/spikes/engine-app.png`.
 
-It has no toolbar, tools or editing yet. Selection, marquee, shape drag, resize, rotation, snapping, undo, hand pan and
+Selection, marquee, shape drag, resize, rotation, snapping, undo, hand pan and
 zoom are wired; the camera starts at 1:1. Double-clicking a note or text shape
 opens a TipTap overlay in the shape's own font and scale, saved as a history entry;
 media-card captions get an inline input on the same contract. Copy/cut/paste,

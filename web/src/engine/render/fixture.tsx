@@ -1,5 +1,5 @@
 import '@fontsource/ibm-plex-sans/400.css'
-import '@fontsource/shantell-sans/500.css'
+import '@fontsource/ibm-plex-sans/500.css'
 import { createRoot } from 'react-dom/client'
 import { createBindingId, createShapeId, type TLPageId, type TLRecord, type TLShape } from '@tldraw/tlschema'
 import fixture from '../spike/fixture.json'
@@ -10,6 +10,7 @@ import { InteractiveCanvas } from '../interaction/InteractiveCanvas.tsx'
 const store = createCanvasStore()
 store.put(fixture as unknown as TLRecord[])
 
+if (new URLSearchParams(location.search).has('arrows')) {
 // A bound arc below the captured crop, mirroring the reference curve route.
 const records = fixture as unknown as TLRecord[]
 const rectangle = records.find((record) => record.typeName === 'shape' && record.type === 'geo' && ((record as TLShape).props as { geo?: string }).geo === 'rectangle') as TLShape
@@ -54,7 +55,6 @@ const curveBindings = [
 store.put([curveSource, curveTarget, curveArrow, ...curveBindings])
 
 // A small head/route matrix on the right, outside the regression crop.
-if (new URLSearchParams(location.search).has('arrows')) {
 	const matrix = [
 		{ start: { x: 1200, y: 110 }, end: { x: 1400, y: 110 }, startHead: 'triangle', endHead: 'triangle', bend: 0 },
 		{ start: { x: 1200, y: 150 }, end: { x: 1400, y: 150 }, startHead: 'square', endHead: 'arrow', bend: 22 },

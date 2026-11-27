@@ -8,23 +8,25 @@ fixture, at 1700×900.
 
 - Top-left: menu, page picker, undo/redo, delete, duplicate.
 - Top-right: item/open-mark pill, Agent chat button, more menu.
-- Bottom: tool bar with select, hand, draw, eraser, arrow, line, highlight,
-  frame and laser; active-tool state; tool lock.
+- Bottom: reference-width tool bar with select, hand, draw, eraser, arrow,
+  text, note, image and an overflow for line, highlight, frame, laser and geo
+  shapes; active-tool state; tool lock.
 - Bottom-left: zoom out/reset/zoom in.
-- Right dock: colour, fill, dash and size style panel.
+- Right dock: reference-sized colour, opacity, fill, dash and size style panel,
+  visible with or without a selection.
 - Menu: new page, light/dark/system, tool lock, export JSON, keyboard shortcuts.
 - Help dialog and export toast.
 
 ## Known differences
 
-- Dark mode currently changes the canvas paper/grid only; shape label palettes
-  and the chrome surfaces stay light.
-- Agent chat opens no panel yet; marks/inbox UI still comes from the old app.
+- Dark mode covers the canvas, labels, fills, notes, toolbar, panels and chat
+  surfaces; exact icon art still differs.
 - Icons are simplified SVGs; page menu is a native select rather than the
   reference popover.
+- Hand-drawn stroke jitter is not reproduced, so outlines and arrows differ.
 - The reference's licence banner is intentionally absent.
-- Chrome layout has not been pixel-diffed; the canvas regression crop excludes
-  it.
+- Full-page light/dark comparisons are recorded in `AUDIT.md`; the strict
+  0.10% gate is not met.
 
 ## Evidence
 

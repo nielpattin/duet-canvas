@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.0",
-    "@fontsource/shantell-sans": "^5.3.0",
     "@tiptap/core": "^3.34.0",
     "@tiptap/extension-link": "^3.34.0",
     "@tiptap/extension-underline": "^3.34.0",

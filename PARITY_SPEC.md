@@ -48,7 +48,7 @@ The source of truth is the reference's computed styles, not the tldraw source.
 | Token | Reference value | New value |
 | --- | --- | --- |
 | UI font | IBM Plex Sans (OFL) | self-hosted IBM Plex Sans |
-| Canvas draw font | Shantell Sans (OFL) | self-hosted Shantell Sans |
+| Canvas draw font | Shantell Sans Informal (OFL) | self-hosted Shantell Sans Informal |
 | Canvas background | capture | `--dc-color-background` |
 | Panel | capture | `--dc-color-panel` |
 | Text | capture | `--dc-color-text` |

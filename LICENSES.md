@@ -30,10 +30,10 @@ engine cutover; the reference checkout is only used to capture goldens.
 | IBM Plex Sans | IBM / upstream | SIL OFL 1.1 | UI |
 | IBM Plex Serif | IBM / upstream | SIL OFL 1.1 | rich text where reachable |
 | IBM Plex Mono | IBM / upstream | SIL OFL 1.1 | rich text where reachable |
-| Shantell Sans | Shantell Sans authors | SIL OFL 1.1 | draw/notes where reachable |
+| Shantell Sans Informal | Shantell Sans Project Authors | SIL OFL 1.1 | draw/notes |
 
-Self-host upstream files; include the OFL text. A subset must be created by us
-and named by us, not a renamed tldraw asset.
+The informal instance is self-hosted at `web/public/fonts/ShantellSans-Informal-Regular.woff2`;
+its OFL text is alongside it. Font assets are not tldraw runtime code.
 
 ## Icons and cursors
 

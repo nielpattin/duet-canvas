@@ -23,7 +23,7 @@ export const COLORS: Record<string, string> = {
 	blue: '#4465e9',
 	'light-blue': '#4dabf7',
 	yellow: '#f5d90a',
-	orange: '#e8590c',
+	orange: '#e16919',
 	green: '#099268',
 	'light-green': '#40c057',
 	'light-red': '#ff8787',
@@ -42,11 +42,13 @@ const NOTE_FILL: Record<string, string> = {
 	'light-blue': '#d0ebff',
 	'light-green': '#d3f9d8',
 	violet: '#d0bfff',
-	grey: '#dee2e6',
+	grey: '#c0cad3',
 	white: '#ffffff',
 }
 
 const GEO_SIZE = { s: 18, m: 22, l: 26 } as const
+const GEO_STROKE = { s: 2, m: 3.5, l: 5 } as const
+const GEO_LINE = { s: 24, m: 30, l: 36 } as const
 const TEXT_SIZE = { s: 16, m: 18, l: 22 } as const
 const SOLID_FILL: Record<string, string> = {
 	black: '#f1f3f5',
@@ -65,15 +67,15 @@ const SOLID_FILL: Record<string, string> = {
 }
 const SEMI_FILL = '#fcfffe'
 const DARK_NOTE_FILL: Record<string, string> = {
-	yellow: '#57440f',
+	yellow: '#8a5e1c',
 	orange: '#5a3714',
 	green: '#224a2c',
 	blue: '#1d3a4d',
 	red: '#4a2626',
 	'light-red': '#3d3d3d',
 	violet: '#392a55',
-	'light-violet': '#2f2350',
-	grey: '#3a3a3a',
+	'light-violet': '#383442',
+	grey: '#56595f',
 	white: '#2a2a2a',
 }
 function inkColor(ctx: RenderContext, name: string): string {
@@ -118,7 +120,7 @@ export function absolutePosition(shape: TLShape, byId: Map<string, TLShape>): { 
 const propsOf = (shape: TLShape) => shape.props as Props
 const geoSizeOf = (props: Props) => GEO_SIZE[(props.size as keyof typeof GEO_SIZE) ?? 'm'] ?? GEO_SIZE.m
 const textSizeOf = (props: Props) => TEXT_SIZE[(props.size as keyof typeof TEXT_SIZE) ?? 'm'] ?? TEXT_SIZE.m
-const fontOf = (props: Props) => (props.font === 'draw' ? "'Shantell Sans', cursive" : "'IBM Plex Sans', sans-serif")
+const fontOf = (props: Props) => (props.font === 'draw' ? "'Shantell Sans Informal', cursive" : "'IBM Plex Sans', sans-serif")
 
 function shapeHeight(shape: TLShape): number {
 	const props = propsOf(shape)
@@ -207,11 +209,13 @@ class GeoUtil extends ShapeUtil {
 			fillMode === 'none'
 				? 'none'
 				: ctx.theme === 'dark'
-					? (colorName === 'light-violet' || colorName === 'violet' ? '#2f2350' : '#141414')
+					? fillMode === 'solid'
+						? (colorName === 'light-violet' ? '#383442' : colorName === 'violet' ? '#392a55' : '#141414')
+						: '#010403'
 					: fillMode === 'solid'
 						? (SOLID_FILL[colorName] ?? '#ffffff')
 						: SEMI_FILL
-		const common = { fill, stroke: color, strokeWidth: 2, strokeDasharray: props.dash === 'dashed' ? '6 6' : undefined }
+		const common = { fill, stroke: color, strokeWidth: GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? 'm'] ?? 3.5, strokeDasharray: props.dash === 'dashed' ? '6 6' : props.dash === 'dotted' ? '2 4' : undefined }
 		const geo = String(props.geo ?? 'rectangle')
 		let geometry: ReactNode
 		const points = (list: Array<[number, number]>) => list.map(([x, y]) => `${x * w},${y * h}`).join(' ')
@@ -280,7 +284,8 @@ class GeoUtil extends ShapeUtil {
 			textAlign: align === 'start' ? 'start' : align === 'end' ? 'end' : 'center',
 			fontFamily: fontOf(props),
 			fontSize: size,
-			lineHeight: `${Math.round(size * (30 / 22))}px`,
+			fontWeight: props.font === 'sans' ? 500 : 400,
+			lineHeight: `${GEO_LINE[(props.size as keyof typeof GEO_LINE) ?? 'm'] ?? 30}px`,
 			color: inkColor(ctx, String(props.labelColor ?? 'black')),
 			whiteSpace: 'pre-wrap',
 			overflowWrap: 'break-word',
@@ -323,8 +328,8 @@ class NoteUtil extends ShapeUtil {
 			alignItems: 'center',
 			justifyContent: 'center',
 			textAlign: 'center',
-			fontFamily: "'Shantell Sans', cursive",
-			fontWeight: 500,
+			fontFamily: "'Shantell Sans Informal', cursive",
+			fontWeight: 400,
 			fontSize: NOTE_FONT,
 			lineHeight: `${NOTE_LINE}px`,
 			color: inkColor(ctx, String(props.labelColor ?? 'black')),
@@ -365,7 +370,7 @@ class TextUtil extends ShapeUtil {
 			boxSizing: 'border-box',
 			fontFamily: fontOf(props),
 			fontSize: textSizeOf(props),
-			fontWeight: props.font === 'draw' ? 500 : 400,
+			fontWeight: props.font === 'sans' ? 500 : 400,
 			lineHeight: `${Math.round(textSizeOf(props) * (4 / 3))}px`,
 			color: inkColor(ctx, String(props.color ?? 'black')),
 			textAlign: (String(props.textAlign ?? 'start') as CSSProperties['textAlign']) ?? 'start',
@@ -1050,8 +1055,8 @@ class ArrowUtil extends ShapeUtil {
 					top: mid.y,
 					width: 64,
 					transform: 'translate(-50%, -50%)',
-					fontFamily: "'Shantell Sans', cursive",
-					fontWeight: 500,
+					fontFamily: "'Shantell Sans Informal', cursive",
+					fontWeight: 400,
 					fontSize: 20,
 					lineHeight: '27px',
 					textAlign: 'center',

@@ -14,13 +14,16 @@ const TOOLS: Array<[string, string, string]> = [
 	['draw', 'Draw', 'M4 17l1-4L14 4l3 3-9 9z M12 6l3 3'],
 	['eraser', 'Eraser', 'M5 13l6-6 5 5-6 6H7z M4 18h14'],
 	['arrow', 'Arrow', 'M4 16L16 4 M9 4h7v7'],
+	['text', 'Text', 'M4 4h12M10 4v12M7 16h6'],
+	['note', 'Note', 'M5 4h8l3 3v9H5z M13 4v3h3'],
+	['image', 'Image', 'M4 5h12v10H4z M4 12l3-3 3 3 2-2 4 5 M13 8a1 1 0 100-2 1 1 0 000 2'],
+]
+
+const MORE_TOOLS: Array<[string, string, string]> = [
 	['line', 'Line', 'M4 16L16 4'],
 	['highlight', 'Highlight', 'M4 17l2-2 8-8 2 2-8 8z M12 5l2 2'],
 	['frame', 'Frame', 'M4 6h12v10H4z M7 6V4h7v2'],
 	['laser', 'Laser', 'M4 16c3-6 7-9 12-9 M15 5l2 2-2 2'],
-	['text', 'Text', 'M4 4h12M10 4v12M7 16h6'],
-	['note', 'Note', 'M5 4h8l3 3v9H5z M13 4v3h3'],
-	['image', 'Image', 'M4 5h12v10H4z M4 12l3-3 3 3 2-2 4 5 M13 8a1 1 0 100-2 1 1 0 000 2'],
 	['geo:rectangle', 'Rectangle', 'M4 5h12v10H4z'],
 	['geo:ellipse', 'Ellipse', 'M10 5c4 0 7 2.2 7 5s-3 5-7 5-7-2.2-7-5 3-5 7-5z'],
 	['geo:diamond', 'Diamond', 'M10 4l6 6-6 6-6-6z'],
@@ -37,6 +40,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const records = useValue('chrome-records', () => editor.store.allRecords(), [editor.store, editor])
 	const [menu, setMenu] = useState(false)
 	const [help, setHelp] = useState(false)
+	const [toolsMenu, setToolsMenu] = useState(false)
 	const [toast, setToast] = useState<string | null>(null)
 	const fileInput = useRef<HTMLInputElement | null>(null)
 	const pages = sortedPages(editor.store)
@@ -116,13 +120,21 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				<ChatToggle />
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
-			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
+			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', height: 48, boxSizing: 'border-box', display: 'flex', gap: 4, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
 				{TOOLS.map(([id, label, path]) => (
 					<button key={id} data-tool={id} title={label} aria-label={label} onClick={() => setTool(id)} style={{ ...toolButton, background: tool === id ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: tool === id ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
 						<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
 					</button>
 				))}
+				<button data-tool="more" title="More tools" aria-label="More tools" onClick={() => setToolsMenu((value) => !value)} style={{ ...toolButton, color: dark ? '#dee2e6' : '#495057' }}>⋯</button>
 			</div>
+			{toolsMenu && (
+				<div data-tools-menu data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '5px' }), left: '50%', top: 'auto', bottom: 58, transform: 'translateX(-50%)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, minWidth: 230 }}>
+					{MORE_TOOLS.map(([id, label]) => (
+						<button key={id} data-more-tool={id} onClick={() => { setTool(id); setToolsMenu(false) }} style={menuButton}>{label}</button>
+					))}
+				</div>
+			)}
 			<div data-engine-zoom data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({}), left: 12, bottom: 14, top: undefined }}>
 				<button onClick={() => zoom(1 / 1.2)} title="Zoom out" aria-label="Zoom out" style={iconButton}>−</button>
 				<button onClick={() => editor.camera.set({ x: 0, y: 0, z: 1 })} title="Reset zoom" style={{ ...iconButton, minWidth: 48 }}>{Math.round(camera.z * 100)}%</button>
@@ -165,6 +177,6 @@ function chromeBar({ left, top, padding = '4px 6px' }: { left?: number; top?: nu
 	return { position: 'absolute' as const, left, top, display: 'flex' as const, alignItems: 'center' as const, gap: 2, padding, background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 9, boxShadow: '0 2px 8px rgba(15,23,31,0.08)', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }
 }
 const iconButton = { border: 'none', background: 'transparent', cursor: 'pointer', padding: '4px 6px', borderRadius: 5, font: '14px IBM Plex Sans, sans-serif', color: '#495057' }
-const toolButton = { width: 34, height: 34, border: 'none', borderRadius: 7, display: 'grid', placeItems: 'center', cursor: 'pointer' }
+const toolButton = { width: 44, height: 38, border: 'none', borderRadius: 8, display: 'grid', placeItems: 'center', cursor: 'pointer' }
 const pill = { padding: '6px 10px', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 9, boxShadow: '0 2px 8px rgba(15,23,31,0.08)', font: '12px IBM Plex Sans, sans-serif', cursor: 'pointer' }
 const menuButton = { border: 'none', background: 'transparent', textAlign: 'left' as const, padding: '7px 8px', borderRadius: 5, cursor: 'pointer', font: '13px IBM Plex Sans, sans-serif' }

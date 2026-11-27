@@ -80,7 +80,7 @@ export function EngineCanvas({
 	})
 	const agentBadges = agentShapes.map((shape) => {
 		const bounds = shapeBounds(shape, ctx)
-		return { id: shape.id, x: (bounds.x + bounds.w - camera.x) * camera.z - 22, y: (bounds.y - camera.y) * camera.z + 4 }
+		return { id: shape.id, x: (bounds.x + bounds.w - camera.x) * camera.z - 26 * camera.z, y: (bounds.y - camera.y) * camera.z + 6 * camera.z }
 	})
 	const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
@@ -104,8 +104,8 @@ export function EngineCanvas({
 			style={{
 				width,
 				height,
-				backgroundSize: `${10 * camera.z}px ${10 * camera.z}px`,
-				backgroundPosition: `${-camera.x * camera.z - 2}px ${-camera.y * camera.z - 2}px`,
+				backgroundSize: `${40 * camera.z}px ${40 * camera.z}px, ${10 * camera.z}px ${10 * camera.z}px`,
+				backgroundPosition: `${-camera.x * camera.z - 4}px ${-camera.y * camera.z - 4}px`,
 			}}
 		>
 			<svg className="engine-svg" width={width} height={height}>
