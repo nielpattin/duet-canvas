@@ -36,6 +36,10 @@ const NOTE_FILL: Record<string, string> = {
 	green: '#b2f2bb',
 	blue: '#a5d8ff',
 	red: '#ffc9c9',
+	'light-red': '#ffc9c9',
+	'light-violet': '#e5dbff',
+	'light-blue': '#d0ebff',
+	'light-green': '#d3f9d8',
 	violet: '#d0bfff',
 	grey: '#dee2e6',
 	white: '#ffffff',
@@ -181,7 +185,7 @@ class GeoUtil extends ShapeUtil {
 				: fillMode === 'solid'
 					? (SOLID_FILL[colorName] ?? '#ffffff')
 					: SEMI_FILL
-		const common = { fill, stroke: color, strokeWidth: 2 }
+		const common = { fill, stroke: color, strokeWidth: 2, strokeDasharray: props.dash === 'dashed' ? '6 6' : undefined }
 		const geo = String(props.geo ?? 'rectangle')
 		let geometry: ReactNode
 		const points = (list: Array<[number, number]>) => list.map(([x, y]) => `${x * w},${y * h}`).join(' ')
@@ -988,11 +992,12 @@ class ArrowUtil extends ShapeUtil {
 				: `M ${geometry.start.x} ${geometry.start.y} L ${geometry.end.x} ${geometry.end.y}`
 		const color = COLORS[String(props.color ?? 'black')] ?? '#1d1d1d'
 		const strokeWidth = arrowStrokeWidth(props)
+		const dashArray = props.dash === 'dashed' ? '6 6' : undefined
 		const startFrom = geometry.control ?? geometry.points[1] ?? geometry.end
 		const endFrom = geometry.control ?? geometry.points[geometry.points.length - 2] ?? geometry.start
 		return (
 			<g key={shape.id}>
-				<path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+				<path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArray} />
 				{arrowheadElement(String(props.arrowheadStart ?? 'none'), geometry.start, startFrom, color, strokeWidth)}
 				{arrowheadElement(String(props.arrowheadEnd ?? 'arrow'), geometry.end, endFrom, color, strokeWidth)}
 			</g>

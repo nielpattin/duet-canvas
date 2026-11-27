@@ -33,6 +33,43 @@ export function EngineApp() {
 	const viewport = useViewportSize()
 
 	useMountEffect(() => {
+		type Saved = { pageId?: string; camera?: { x: number; y: number; z: number } }
+		const saved: Saved = (() => {
+			try {
+				return JSON.parse(localStorage.getItem('duet-canvas:engine-state') ?? '{}') as Saved
+			} catch {
+				return {}
+			}
+		})()
+		let restored = false
+		let scheduled = false
+		const pushContext = () => {
+			if (scheduled) return
+			scheduled = true
+			queueMicrotask(() => {
+				scheduled = false
+				const camera = editor.camera.get()
+				fetch('/api/context', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						selectedShapeIds: editor.selection.selectedIds.get(),
+						currentPageId: editor.currentPageId.get(),
+						viewport: { x: camera.x, y: camera.y, w: window.innerWidth / camera.z, h: window.innerHeight / camera.z },
+					}),
+				}).catch(() => {})
+			})
+		}
+		const saveState = () => {
+			localStorage.setItem('duet-canvas:engine-state', JSON.stringify({ pageId: editor.currentPageId.get(), camera: editor.camera.get() }))
+			pushContext()
+		}
+		window.addEventListener('beforeunload', saveState)
+		const onMessage = (event: MessageEvent) => {
+			const data = event.data as { type?: string; theme?: 'light' | 'dark' | 'system' } | null
+			if (data?.type === 'duet-theme' && data.theme) editor.colorScheme.set(data.theme)
+		}
+		window.addEventListener('message', onMessage)
 		const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
 		const sessionId = localStorage.getItem('duet-canvas:engine-session') ?? crypto.randomUUID()
 		localStorage.setItem('duet-canvas:engine-session', sessionId)
@@ -47,9 +84,17 @@ export function EngineApp() {
 			if (!pages.some((page) => page.id === editor.currentPageId.get()) && pages[0]) {
 				editor.currentPageId.set(pages[0].id as TLPageId)
 			}
+			if (!restored && pages.length > 0) {
+				restored = true
+				if (saved.pageId && pages.some((page) => page.id === saved.pageId)) editor.currentPageId.set(saved.pageId as TLPageId)
+				if (saved.camera) editor.camera.set(saved.camera)
+			}
+			pushContext()
 		}, { scope: 'document' })
 		return () => {
 			stop()
+			window.removeEventListener('beforeunload', saveState)
+			window.removeEventListener('message', onMessage)
 			client.close()
 			editor.store.dispose()
 		}

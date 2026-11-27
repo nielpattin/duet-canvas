@@ -29,7 +29,8 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const [menu, setMenu] = useState(false)
 	const pages = sortedPages(editor.store)
 	const shapes = records.filter((record): record is TLShape => record.typeName === 'shape')
-	const markCount = shapes.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open').length
+	const openMarks = shapes.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open')
+	const markCount = openMarks.length
 	const itemCount = shapes.length
 	const setTool = (next: string) => {
 		editor.setCurrentTool(next)
@@ -83,7 +84,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				</button>
 			</div>
 			<div data-engine-status onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8, alignItems: 'center', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }}>
-				<span style={pill}>{itemCount} items · {markCount} open marks</span>
+				<span data-open-marks={markCount} onClick={() => { const mark = openMarks[0]; if (!mark) return; editor.selection.select([mark.id]); const box = { x: mark.x, y: mark.y, w: 200, h: 200 }; const current = editor.camera.get(); editor.camera.set({ ...current, x: box.x + box.w / 2 - window.innerWidth / 2, y: box.y + box.h / 2 - window.innerHeight / 2 }) }} style={{ ...pill, borderColor: markCount > 0 ? '#e0457b' : '#e5e7eb', color: markCount > 0 ? '#e0457b' : '#1d1d1d' }}>{itemCount} items · {markCount} open marks</span>
 				<button title="Agent chat" style={pill}>Agent chat</button>
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>

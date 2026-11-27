@@ -62,6 +62,17 @@ test('engine fixture stays within the measured canvas drift', async ({ page }) =
 })
 
 
+test('mark selection creates a region, a pink note and an ask badge', async ({ page }) => {
+	await page.goto('/engine.html')
+	await page.waitForTimeout(300)
+	await page.mouse.click(200, 150)
+	await page.keyboard.press('Control+m')
+	await expect(page.locator('.engine-canvas')).toHaveAttribute('data-selected-types', 'note')
+	await expect(page.locator('[data-open-marks="1"]')).toBeVisible()
+	await expect(page.locator('[data-ask-badge]')).toBeVisible()
+	await page.keyboard.press('Escape')
+})
+
 test('chrome changes tools, pages, zoom, theme and tool lock', async ({ page }) => {
 	await page.goto('/engine.html')
 	await page.waitForTimeout(300)

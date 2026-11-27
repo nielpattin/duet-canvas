@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
-import { arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
+import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
 
 export function EngineCanvas({
@@ -50,6 +50,17 @@ export function EngineCanvas({
 	const rotationPoint = selectionBox
 		? { x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y - 24 / camera.z }
 		: null
+	const openMarks = scene.ordered.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open')
+	const markOutlines: Box[] = []
+	for (const mark of openMarks) {
+		const targets = ((mark.meta as { targetIds?: string[] }).targetIds ?? []).flatMap((id) => scene.byId.get(id) ?? [])
+		let box: Box | null = null
+		for (const target of targets) {
+			const targetBox = shapeBounds(target, ctx)
+			box = box ? uniteBoxes(box, targetBox) : targetBox
+		}
+		if (box) markOutlines.push({ x: box.x - 12, y: box.y - 12, w: box.w + 24, h: box.h + 24 })
+	}
 	const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
 	const arrowMiddle = arrow
@@ -90,6 +101,20 @@ export function EngineCanvas({
 					if (shape.id === editingId && (shape.type === 'text' || shape.type === 'note')) return null
 					const util = getShapeUtil(shape)
 					return <Fragment key={`html:${shape.id}`}>{util?.renderHtml?.(shape, ctx)}</Fragment>
+				})}
+				{visible.filter((shape) => openMarks.some((mark) => mark.id === shape.id)).map((shape) => {
+					const abs = absolutePosition(shape, ctx.byId)
+					return (
+						<button
+							key={`ask:${shape.id}`}
+							data-ask-badge={shape.id}
+							onPointerDown={(event) => event.stopPropagation()}
+							onClick={() => editor.selection.select([shape.id])}
+							style={{ position: 'absolute', left: abs.x + 164, top: abs.y + 8, width: 28, height: 28, borderRadius: '50%', border: '2px solid #ffffff', background: '#e0457b', color: '#ffffff', font: '600 15px IBM Plex Sans, sans-serif', cursor: 'pointer', pointerEvents: 'all', boxShadow: '0 2px 6px rgba(15,23,31,0.2)' }}
+						>
+							?
+						</button>
+					)
 				})}
 			</div>
 			<svg className="engine-svg engine-selection" width={width} height={height}>
@@ -156,6 +181,9 @@ export function EngineCanvas({
 							strokeWidth={selectionStroke}
 						/>
 					)}
+					{markOutlines.map((box, index) => (
+						<rect key={`mark:${index}`} x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="#e0457b" strokeWidth={2 / camera.z} strokeDasharray={`${8 / camera.z} ${6 / camera.z}`} />
+					))}
 					{arrow && (
 						<g>
 							<circle data-arrow-start cx={arrow.start.x} cy={arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />

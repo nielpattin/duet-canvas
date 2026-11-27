@@ -15,6 +15,8 @@ import { StylePanel } from '../ui/StylePanel.tsx'
 import { EngineChrome } from '../ui/EngineChrome.tsx'
 import { cloneShapes } from './clipboard.ts'
 import { createArrow } from './arrow.ts'
+import { createMarkRecords } from './marks.ts'
+import { getIndexAbove } from '@tldraw/utils'
 import { createDrawShape, createFrameShape, createLineShape, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
@@ -157,6 +159,48 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const clones = cloneShapes(shapes)
 		editor.run(() => editor.store.put(clones))
 		editor.selection.select(clones.map((shape) => shape.id))
+	}
+
+	const convertImageToMediaCard = () => {
+		const images = selected().filter((shape) => shape.type === 'image')
+		if (images.length === 0) return
+		const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+		const cards = images.map((image, offset) => {
+			const props = image.props as { assetId?: string; w?: number; h?: number; altText?: string }
+			const asset = props.assetId ? scene.assets.get(props.assetId) : undefined
+			const assetProps = asset?.props as { src?: string; mimeType?: string; name?: string } | undefined
+			return {
+				...image,
+				id: createShapeId(),
+				type: 'media-card',
+				index: getIndexAbove(index),
+				props: { w: Number(props.w ?? 300), h: Number(props.h ?? 200), kind: 'image', src: String(assetProps?.src ?? ''), mimeType: String(assetProps?.mimeType ?? 'image/png'), name: String(assetProps?.name ?? props.altText ?? 'image'), caption: String(props.altText ?? assetProps?.name ?? 'Image') },
+			}
+		})
+		editor.run(() => {
+			editor.store.remove(images.map((image) => image.id))
+			editor.store.put(cards as TLShape[])
+		})
+		editor.selection.select(cards.map((card) => card.id))
+	}
+
+	const markSelection = () => {
+		const targets = selected().filter((shape) => shape.type !== 'arrow' && (shape.meta as { kind?: string }).kind !== 'mark' && (shape.meta as { kind?: string }).kind !== 'region')
+		if (targets.length === 0) return
+		const ctx = sceneContext(scene)
+		const boxes = targets.map((shape) => shapeBounds(shape, ctx))
+		const minX = Math.min(...boxes.map((box) => box.x))
+		const minY = Math.min(...boxes.map((box) => box.y))
+		const maxX = Math.max(...boxes.map((box) => box.x + box.w))
+		const maxY = Math.max(...boxes.map((box) => box.y + box.h))
+		const targetBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
+		const first = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+		const second = getIndexAbove(first)
+		const third = getIndexAbove(second)
+		const created = createMarkRecords(targets, targetBox, pageId, [first, second, third])
+		editor.run(() => editor.store.put([created.region, created.arrow, created.note, ...created.bindings]))
+		editor.selection.select([created.note.id])
+		setEditingId(created.note.id)
 	}
 
 	const endTool = () => {
@@ -641,6 +685,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
 				event.preventDefault()
 				paste()
+			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'm') {
+				event.preventDefault()
+				markSelection()
 			} else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
 				event.preventDefault()
 				duplicate()
@@ -738,6 +785,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 							['Duplicate', () => duplicate()],
 							['Copy', () => copy()],
 							['Cut', () => { copy(); deleteSelection() }],
+							...(selected().some((shape) => shape.type === 'image') ? [['Convert to media card', () => convertImageToMediaCard()] as [string, () => void]] : []),
+							['Mark selection', () => markSelection()],
 							['Delete', () => deleteSelection()],
 						]
 						: [['Paste', () => paste()]]

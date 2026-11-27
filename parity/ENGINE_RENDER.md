@@ -54,6 +54,13 @@ controls, tool lock, light/dark/system selection, and the style panel. The canva
 theme switches its paper and grid; renderer label palettes and the chrome's own
 dark palette are still light-only. Evidence: `parity/spikes/engine-chrome.png`.
 
+Marks can be created from the selection (`Ctrl+M`), producing the pink note,
+dashed region, link arrow and ask badge; open marks colour the status pill and
+the badge jumps to the next mark. Image drops/pastes upload through `/uploads`
+and can be converted to a media card from the context menu. Session page/camera
+state restores on reload, and the live app pushes `/api/context` plus a
+`duet-theme` message bridge.
+
 ## Gaps
 
 - Toolbar, style panel, menus, pages, zoom, chat and mark UI are not mounted.
