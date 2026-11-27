@@ -1,0 +1,23 @@
+.engine-canvas {
+	position: relative;
+	overflow: hidden;
+	background-color: #f9fafb;
+	background-image: radial-gradient(circle, #e1e2e3 0.7px, transparent 0.8px);
+	background-size: 10px 10px;
+	background-position: 0 0;
+}
+
+.engine-svg {
+	position: absolute;
+	inset: 0;
+	display: block;
+	overflow: visible;
+}
+
+.engine-overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	font-kerning: normal;
+	text-rendering: optimizeLegibility;
+}

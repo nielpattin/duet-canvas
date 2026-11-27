@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
+import process from 'node:process'
 import { defineConfig } from 'vite'
 
-const SERVER = 'http://127.0.0.1:5858'
+const SERVER = process.env.VITE_SERVER ?? 'http://127.0.0.1:5858'
 
 export default defineConfig({
 	plugins: [react()],
@@ -10,6 +11,7 @@ export default defineConfig({
 			input: {
 				main: new URL('index.html', import.meta.url).pathname,
 				'engine-spike': new URL('engine-spike.html', import.meta.url).pathname,
+				engine: new URL('engine.html', import.meta.url).pathname,
 			},
 		},
 	},
