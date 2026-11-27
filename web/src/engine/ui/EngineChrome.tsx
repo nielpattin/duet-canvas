@@ -7,27 +7,169 @@ import { createPage, sortedPages } from '../model/page.ts'
 import { cloneShapes } from '../interaction/clipboard.ts'
 import { ChatToggle } from '../../chat/ChatPanel.tsx'
 import { setDarkMode } from '../../chat/theme.ts'
+import { useMountEffect } from '../react/useMountEffect.ts'
 
-const TOOLS: Array<[string, string, string]> = [
-	['select', 'Select', 'M5 3l11 7-5 1-2 5z'],
-	['hand', 'Hand', 'M6 9V6a1.5 1.5 0 013 0v2m0-3a1.5 1.5 0 013 0v3m0-2a1.5 1.5 0 013 0v3m0-1a1.5 1.5 0 013 0v4a5 5 0 01-5 5h-2a5 5 0 01-5-5v-2l-2-3a1.5 1.5 0 012-2l1 2z'],
-	['draw', 'Draw', 'M4 17l1-4L14 4l3 3-9 9z M12 6l3 3'],
-	['eraser', 'Eraser', 'M5 13l6-6 5 5-6 6H7z M4 18h14'],
-	['arrow', 'Arrow', 'M4 16L16 4 M9 4h7v7'],
-	['text', 'Text', 'M4 4h12M10 4v12M7 16h6'],
-	['note', 'Note', 'M5 4h8l3 3v9H5z M13 4v3h3'],
-	['image', 'Image', 'M4 5h12v10H4z M4 12l3-3 3 3 2-2 4 5 M13 8a1 1 0 100-2 1 1 0 000 2'],
+const TOOLS: Array<[string, string]> = [
+	['select', 'Select'],
+	['hand', 'Hand'],
+	['eraser', 'Eraser'],
+	['arrow', 'Arrow'],
+	['text', 'Text'],
+	['note', 'Note'],
+	['image', 'Image'],
 ]
 
-const MORE_TOOLS: Array<[string, string, string]> = [
-	['line', 'Line', 'M4 16L16 4'],
-	['highlight', 'Highlight', 'M4 17l2-2 8-8 2 2-8 8z M12 5l2 2'],
-	['frame', 'Frame', 'M4 6h12v10H4z M7 6V4h7v2'],
-	['laser', 'Laser', 'M4 16c3-6 7-9 12-9 M15 5l2 2-2 2'],
-	['geo:rectangle', 'Rectangle', 'M4 5h12v10H4z'],
-	['geo:ellipse', 'Ellipse', 'M10 5c4 0 7 2.2 7 5s-3 5-7 5-7-2.2-7-5 3-5 7-5z'],
-	['geo:diamond', 'Diamond', 'M10 4l6 6-6 6-6-6z'],
+const MORE_TOOLS: Array<[string, string]> = [
+	['line', 'Line'],
+	['highlight', 'Highlight'],
+	['frame', 'Frame'],
+	['laser', 'Laser'],
+	['geo:rectangle', 'Rectangle'],
+	['geo:ellipse', 'Ellipse'],
+	['geo:diamond', 'Diamond'],
 ]
+
+const PRIMARY_TOOLS = new Set(['select', 'hand', 'draw', 'eraser'])
+
+function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
+	const common = {
+		width: size,
+		height: size,
+		viewBox: '0 0 20 20',
+		fill: 'none',
+		stroke: 'currentColor',
+		strokeWidth: 1.5,
+		strokeLinecap: 'round' as const,
+		strokeLinejoin: 'round' as const,
+		'aria-hidden': true,
+	}
+	if (id === 'select') {
+		return (
+			<svg {...common}>
+				<path d="M5 3.5 15.8 10.7 10.9 11.7 8.9 16.3Z" fill="currentColor" />
+			</svg>
+		)
+	}
+	if (id === 'hand') {
+		return (
+			<svg {...common}>
+				<path d="M7.3 10.6V5.7a1.1 1.1 0 012.2 0v3.6M9.5 9.3V4.7a1.1 1.1 0 012.2 0v4.5M11.7 9.2V5.8a1.1 1.1 0 012.2 0v4.2M13.9 9.6V7.2a1.1 1.1 0 012.2 0v4.7c0 3-2.1 5.2-5.1 5.2h-1.1c-1.5 0-2.7-.6-3.7-1.8l-2-2.6a1.25 1.25 0 012-1.5l1.1 1.4" />
+			</svg>
+		)
+	}
+	if (id === 'eraser') {
+		return (
+			<svg {...common}>
+				<path d="M4.6 12.9 10.9 6.6l4.5 4.5-6.3 6.3H6.5z" fill="currentColor" fillOpacity=".12" />
+				<path d="M4.5 18h15M9.2 8.3l4.5 4.5" />
+			</svg>
+		)
+	}
+	if (id === 'arrow') {
+		return (
+			<svg {...common}>
+				<path d="M4 16 16 4M9.2 4H16v6.8" />
+			</svg>
+		)
+	}
+	if (id === 'text') {
+		return (
+			<svg {...common}>
+				<path d="M4 5h12M10 5v11M6.8 16h6.4" />
+			</svg>
+		)
+	}
+	if (id === 'note') {
+		return (
+			<svg {...common}>
+				<path d="M5 4h8l3 3v9H5z" fill="currentColor" fillOpacity=".12" />
+				<path d="M13 4v3h3" />
+			</svg>
+		)
+	}
+	if (id === 'image') {
+		return (
+			<svg {...common}>
+				<rect x="4" y="5" width="12" height="10" rx="1" />
+				<path d="M4 12l3-3 3 3 2-2 4 5M13 8a1 1 0 100-2 1 1 0 000 2" />
+			</svg>
+		)
+	}
+	if (id === 'line') {
+		return (
+			<svg {...common}>
+				<path d="M4.5 16 15.5 4" />
+				<circle cx="4.5" cy="16" r="1.3" fill="currentColor" stroke="none" />
+				<circle cx="15.5" cy="4" r="1.3" fill="currentColor" stroke="none" />
+			</svg>
+		)
+	}
+	if (id === 'highlight') {
+		return (
+			<svg {...common}>
+				<path d="M5 16.5h6.5M15.5 4.5l-2-2-8 8 1.5 3.5 3.5 1.5z" fill="currentColor" fillOpacity=".12" />
+			</svg>
+		)
+	}
+	if (id === 'frame') {
+		return (
+			<svg {...common}>
+				<path d="M4 7h12v9H4zM7 7V4h7v3" />
+			</svg>
+		)
+	}
+	if (id === 'laser') {
+		return (
+			<svg {...common}>
+				<path d="M4 16c3.5-6 7.5-9 12-9" />
+				<path d="M14.5 4v3M13 5.5h3M16.5 8v2M15.5 9h2" />
+			</svg>
+		)
+	}
+	if (id === 'geo:rectangle') {
+		return (
+			<svg {...common}>
+				<rect x="4" y="5" width="12" height="10" rx="1" />
+			</svg>
+		)
+	}
+	if (id === 'geo:ellipse') {
+		return (
+			<svg {...common}>
+				<ellipse cx="10" cy="10" rx="6.5" ry="5" />
+			</svg>
+		)
+	}
+	if (id === 'geo:diamond') {
+		return (
+			<svg {...common}>
+				<path d="M10 3.8 16.2 10 10 16.2 3.8 10z" />
+			</svg>
+		)
+	}
+	if (id === 'more') {
+		return (
+			<svg {...common}>
+				<circle cx="4.5" cy="10" r="1.2" fill="currentColor" stroke="none" />
+				<circle cx="10" cy="10" r="1.2" fill="currentColor" stroke="none" />
+				<circle cx="15.5" cy="10" r="1.2" fill="currentColor" stroke="none" />
+			</svg>
+		)
+	}
+	if (id === 'lock') {
+		return (
+			<svg {...common}>
+				<rect x="5" y="9" width="10" height="8" rx="1.5" />
+				<path d="M7.5 9V6.5a2.5 2.5 0 015 0V9" />
+			</svg>
+		)
+	}
+	return (
+		<svg {...common}>
+			<circle cx="10" cy="10" r="6" />
+		</svg>
+	)
+}
 
 export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const tool = useValue(editor.currentToolId)
@@ -43,6 +185,13 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const [toolsMenu, setToolsMenu] = useState(false)
 	const [toast, setToast] = useState<string | null>(null)
 	const fileInput = useRef<HTMLInputElement | null>(null)
+	const showToolLock = !PRIMARY_TOOLS.has(tool)
+	const extraToolActive = MORE_TOOLS.some(([id]) => id === tool)
+	useMountEffect(() => {
+		const pickImage = () => fileInput.current?.click()
+		window.addEventListener('duet-pick-image', pickImage)
+		return () => window.removeEventListener('duet-pick-image', pickImage)
+	})
 	const pages = sortedPages(editor.store)
 	const shapes = records.filter((record): record is TLShape => record.typeName === 'shape')
 	const openMarks = shapes.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open')
@@ -120,18 +269,28 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				<ChatToggle />
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
-			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', height: 48, boxSizing: 'border-box', display: 'flex', gap: 4, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
-				{TOOLS.map(([id, label, path]) => (
-					<button key={id} data-tool={id} title={label} aria-label={label} onClick={() => setTool(id)} style={{ ...toolButton, background: tool === id ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: tool === id ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
-						<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
+			<div data-engine-toolbar data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', height: 48, boxSizing: 'border-box', display: 'flex', gap: 4, padding: 4, maxWidth: 'calc(100vw - 24px)', overflow: 'visible', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
+				{TOOLS.map(([id, label]) => (
+					<button key={id} data-tool={id} data-tooltip={label} aria-label={label} onClick={() => setTool(id)} className="engine-tool-button" style={{ ...toolButton, background: tool === id ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: tool === id ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
+						<ToolIcon id={id} />
 					</button>
 				))}
-				<button data-tool="more" title="More tools" aria-label="More tools" onClick={() => setToolsMenu((value) => !value)} style={{ ...toolButton, color: dark ? '#dee2e6' : '#495057' }}>⋯</button>
+				<button data-tool="more" data-tooltip="More tools" aria-label="More tools" onClick={() => setToolsMenu((value) => !value)} className="engine-tool-button" style={{ ...toolButton, background: extraToolActive ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: extraToolActive ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
+					<ToolIcon id="more" />
+				</button>
+				{showToolLock && (
+					<>
+						<span aria-hidden style={{ width: 1, height: 24, alignSelf: 'center', background: dark ? '#343a40' : '#e9ecef', margin: '0 2px' }} />
+						<button data-tool-lock data-tooltip={locked ? 'Unlock tool' : 'Lock tool'} aria-label={locked ? 'Unlock tool' : 'Lock tool'} aria-pressed={locked} onClick={() => editor.isToolLocked.set(!locked)} className="engine-tool-button" style={{ ...toolButton, width: 32, background: locked ? (dark ? '#173a5e' : '#e7f5ff') : 'transparent', color: locked ? (dark ? '#74c0fc' : '#1c7ed6') : (dark ? '#dee2e6' : '#495057') }}>
+							<ToolIcon id="lock" size={17} />
+						</button>
+					</>
+				)}
 			</div>
 			{toolsMenu && (
 				<div data-tools-menu data-dark={dark} onPointerDown={(event) => event.stopPropagation()} style={{ ...chromeBar({ padding: '5px' }), left: '50%', top: 'auto', bottom: 58, transform: 'translateX(-50%)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, minWidth: 230 }}>
 					{MORE_TOOLS.map(([id, label]) => (
-						<button key={id} data-more-tool={id} onClick={() => { setTool(id); setToolsMenu(false) }} style={menuButton}>{label}</button>
+						<button key={id} data-more-tool={id} onClick={() => { setTool(id); setToolsMenu(false) }} style={{ ...menuButton, display: 'flex', alignItems: 'center', gap: 7 }}><ToolIcon id={id} size={16} /><span>{label}</span></button>
 					))}
 				</div>
 			)}
@@ -157,9 +316,12 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 						<strong style={{ font: '600 15px IBM Plex Sans, sans-serif' }}>Keyboard shortcuts</strong>
 						{[
 							['V / H', 'Select / hand'],
-							['D / L / G', 'Draw / line / highlight'],
-							['A / F', 'Arrow / frame'],
+							['A / T / N / I', 'Arrow / text / note / image'],
+							['L / G / F', 'Line / highlight / frame'],
+							['R / O', 'Rectangle / ellipse'],
 							['E / K', 'Eraser / laser'],
+							['Shift+L', 'Toggle tool lock'],
+							['Space', 'Hold to pan'],
 							['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'],
 							['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
 							['Ctrl+M', 'Mark selection'],

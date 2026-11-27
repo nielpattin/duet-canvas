@@ -17,7 +17,7 @@ import { cloneShapes } from './clipboard.ts'
 import { createArrow } from './arrow.ts'
 import { createMarkRecords } from './marks.ts'
 import { getIndexAbove } from '@tldraw/utils'
-import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, updateFreehand, updateLine } from './tools.ts'
+import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, toolStyle, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
 import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
@@ -64,7 +64,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const [editingId, setEditingId] = useState<string | null>(null)
 	const [contextMenu, setContextMenu] = useState<{ x: number; y: number; shapeId: string | null } | null>(null)
 	const [laser, setLaser] = useState<Point[] | null>(null)
+	const [arrowPreview, setArrowPreview] = useState<{ start: Point; end: Point } | null>(null)
 	const clipboard = useRef<TLShape[]>([])
+	const spaceTool = useRef<string | null>(null)
 	const camera = useValue(editor.camera)
 	const pageId = useValue(editor.currentPageId)
 	const tool = useValue(editor.currentToolId)
@@ -82,6 +84,47 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const pagePoint = (event: { clientX: number; clientY: number }): Point =>
 		viewportToPage(camera, viewportPoint(event))
+
+	const withOpacity = <T extends TLShape>(shape: T): T => ({ ...shape, opacity: editor.styleOpacity.get() })
+
+	const setCursor = (next: string) => {
+		if (editor.cursor.get() !== next) editor.setCursor(next)
+	}
+
+	const cursorForHandle = (handle: ReturnType<typeof getSelectionHandle>) => {
+		if (handle === 'rotate') return 'grab'
+		if (handle === 'nw' || handle === 'se') return 'nwse-resize'
+		if (handle === 'ne' || handle === 'sw') return 'nesw-resize'
+		return 'default'
+	}
+
+	const updateHoverCursor = (event: { clientX: number; clientY: number }) => {
+		if (drag.current || tool !== 'select') return
+		const point = pagePoint(event)
+		const ids = editor.selection.selectedIds.get()
+		const box = selectionBounds(scene, ids)
+		const handle = box ? getSelectionHandle(box, point, camera.z) : null
+		if (handle) {
+			setCursor(cursorForHandle(handle))
+			return
+		}
+		const selectedArrow = ids.length === 1 ? scene.byId.get(ids[0]!) : undefined
+		if (selectedArrow?.type === 'arrow') {
+			const geometry = arrowGeometry(selectedArrow, sceneContext(scene))
+			const tolerance = 10 / camera.z
+			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
+			if (Math.hypot(point.x - geometry.start.x, point.y - geometry.start.y) <= tolerance || Math.hypot(point.x - geometry.end.x, point.y - geometry.end.y) <= tolerance) {
+				setCursor('crosshair')
+				return
+			}
+			if (middle && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
+				setCursor('grab')
+				return
+			}
+		}
+		const inside = box && point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h
+		setCursor(inside ? 'move' : 'default')
+	}
 
 	const onDoubleClick = (event: React.MouseEvent) => {
 		if (event.button !== 0) return
@@ -288,7 +331,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const point = pagePoint(event)
 		if (tool === 'note' || tool === 'text' || tool.startsWith('geo:')) {
 			const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
-			const created = tool === 'note' ? createNoteShape(point, pageId, index) : tool === 'text' ? createTextShape(point, pageId, index) : createGeoShape(point, pageId, index, tool.slice(4))
+			const style = toolStyle(editor, tool)
+			const created = withOpacity(tool === 'note' ? createNoteShape(point, pageId, index, style) : tool === 'text' ? createTextShape(point, pageId, index, style) : createGeoShape(point, pageId, index, tool.slice(4), style))
 			if (tool.startsWith('geo:')) {
 				drag.current = { mode: 'geo', shape: created, start: point, before: snapshotStore(), moved: false }
 				editor.store.put([created])
@@ -311,17 +355,18 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				drag.current = { mode: 'laser' }
 			} else if (tool === 'frame') {
 				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
-				const created = createFrameShape(point, pageId, index)
+				const created = withOpacity(createFrameShape(point, pageId, index, toolStyle(editor, tool)))
 				editor.store.put([created])
 				drag.current = { mode: 'frame', shape: created, start: point, before }
 			} else if (tool === 'line') {
 				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
-				const created = createLineShape(point, point, pageId, index)
+				const created = withOpacity(createLineShape(point, point, pageId, index, toolStyle(editor, tool)))
 				editor.store.put([created])
 				drag.current = { mode: 'line', shape: created, start: point, before }
 			} else {
 				const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
-				const created = createDrawShape([point], pageId, index, tool === 'highlight')
+				editor.selection.clear()
+				const created = withOpacity(createDrawShape([point], pageId, index, tool === 'highlight', toolStyle(editor, tool)))
 				editor.store.put([created])
 				drag.current = { mode: 'freehand', shape: created, points: [point], highlight: tool === 'highlight', before }
 			}
@@ -331,6 +376,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		if (tool === 'arrow') {
 			const source = hitTest(scene, point, 8 / camera.z)
 			drag.current = { mode: 'arrow', start: point, sourceId: source?.type !== 'arrow' ? source?.id : undefined }
+			setArrowPreview({ start: point, end: point })
 			capture(event)
 			return
 		}
@@ -416,7 +462,10 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onPointerMove = (event: React.PointerEvent) => {
 		const current = drag.current
-		if (!current) return
+		if (!current) {
+			updateHoverCursor(event)
+			return
+		}
 		if (current.mode === 'pan') {
 			editor.camera.set(
 				panByViewport(current.camera, {
@@ -427,6 +476,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'move') {
+			setCursor('grabbing')
 			const point = pagePoint(event)
 			const rawDx = point.x - current.start.x
 			const rawDy = point.y - current.start.y
@@ -441,17 +491,22 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'resize') {
+			setCursor(cursorForHandle(current.handle))
 			const nextBox = resizeBox(current.startBox, current.handle, pagePoint(event))
 			editor.store.put(resizeShapes(current.originals, current.startBox, nextBox))
 			return
 		}
 		if (current.mode === 'rotate') {
+			setCursor('grabbing')
 			const point = pagePoint(event)
 			const angle = Math.atan2(point.y - current.center.y, point.x - current.center.x)
 			editor.store.put(rotateShapes(current.originals, angle - current.startAngle))
 			return
 		}
-		if (current.mode === 'arrow') return
+		if (current.mode === 'arrow') {
+			setArrowPreview({ start: current.start, end: pagePoint(event) })
+			return
+		}
 		if (current.mode === 'freehand') {
 			const point = pagePoint(event)
 			const last = current.points[current.points.length - 1]!
@@ -501,6 +556,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'arrow-terminal') {
+			setCursor('grabbing')
 			const point = pagePoint(event)
 			const currentScene = buildScene(editor.store.allRecords(), pageId)
 			const ctx = sceneContext(currentScene)
@@ -526,6 +582,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'arrow-bend') {
+			setCursor('grabbing')
 			const point = pagePoint(event)
 			const currentScene = buildScene(editor.store.allRecords(), pageId)
 			const shape = editor.store.get(current.shape.id) as TLShape | undefined
@@ -545,6 +602,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const onPointerUp = (event: React.PointerEvent) => {
 		const current = drag.current
 		drag.current = null
+		updateHoverCursor(event)
 		if (current?.mode === 'move') {
 			if (current.moved) {
 				recordTransform(current.before)
@@ -561,11 +619,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		}
 		if (current?.mode === 'freehand') {
 			if (current.points.length < 2) editor.store.remove([current.shape.id])
-			else {
-				recordAllChanges(current.before)
-				editor.selection.select([current.shape.id])
-			}
-			endTool()
+			else recordAllChanges(current.before)
 			release(event)
 			return
 		}
@@ -626,6 +680,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current?.mode === 'arrow') {
+			setArrowPreview(null)
 			const end = pagePoint(event)
 			if (Math.hypot(end.x - current.start.x, end.y - current.start.y) < 4) {
 				release(event)
@@ -633,9 +688,10 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			}
 			const target = hitTest(scene, end, 8 / camera.z)
 			const records = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
-			const created = createArrow(current.start, end, current.sourceId, target?.type !== 'arrow' ? target?.id : undefined, pageId, records)
-			editor.run(() => editor.store.put([created.shape, ...created.bindings]))
-			editor.selection.select([created.shape.id])
+			const created = createArrow(current.start, end, current.sourceId, target?.type !== 'arrow' ? target?.id : undefined, pageId, records, toolStyle(editor, 'arrow'))
+			const arrowShape = withOpacity(created.shape)
+			editor.run(() => editor.store.put([arrowShape, ...created.bindings]))
+			editor.selection.select([arrowShape.id])
 			endTool()
 			release(event)
 			return
@@ -663,6 +719,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		drag.current = null
 		setMarquee(null)
 		setLaser(null)
+		setArrowPreview(null)
 	}
 
 	const onDrop = (event: React.DragEvent) => {
@@ -687,6 +744,13 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const onKeyDown = (event: KeyboardEvent) => {
 			const target = event.target as HTMLElement | null
 			if (target?.closest('input, textarea, [contenteditable="true"]')) return
+			if (event.code === 'Space' && !spaceTool.current) {
+				event.preventDefault()
+				spaceTool.current = editor.currentToolId.get()
+				editor.setCurrentTool('hand')
+				editor.setCursor('grab')
+				return
+			}
 			if (!event.ctrlKey && !event.metaKey && event.key === 'v') {
 				editor.setCurrentTool('select')
 				editor.setCursor('default')
@@ -701,9 +765,6 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				editor.setCursor('crosshair')
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'n') {
 				editor.setCurrentTool('note')
-				editor.setCursor('crosshair')
-			} else if (!event.ctrlKey && !event.metaKey && event.key === 'd') {
-				editor.setCurrentTool('draw')
 				editor.setCursor('crosshair')
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'g') {
 				editor.setCurrentTool('highlight')
@@ -720,7 +781,20 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			} else if (!event.ctrlKey && !event.metaKey && event.key === 'k') {
 				editor.setCurrentTool('laser')
 				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'r') {
+				editor.setCurrentTool('geo:rectangle')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'o') {
+				editor.setCurrentTool('geo:ellipse')
+				editor.setCursor('crosshair')
+			} else if (!event.ctrlKey && !event.metaKey && event.key === 'i') {
+				window.dispatchEvent(new CustomEvent('duet-pick-image'))
+			} else if (!event.ctrlKey && !event.metaKey && event.shiftKey && event.key.toLowerCase() === 'l') {
+				event.preventDefault()
+				editor.isToolLocked.set(!editor.isToolLocked.get())
 			} else if (event.key === 'Escape') {
+				editor.setCurrentTool('select')
+				editor.setCursor('default')
 				editor.selection.clear()
 				setMarquee(null)
 				setContextMenu(null)
@@ -772,6 +846,20 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				})
 			}
 		}
+		const endSpacePan = () => {
+			const previous = spaceTool.current
+			if (!previous) return
+			spaceTool.current = null
+			editor.setCurrentTool(previous)
+			editor.setCursor(previous === 'select' ? 'default' : previous === 'hand' ? 'grab' : 'crosshair')
+		}
+		const onKeyUp = (event: KeyboardEvent) => {
+			if (event.code === 'Space') {
+				event.preventDefault()
+				endSpacePan()
+			}
+		}
+		const onBlur = () => endSpacePan()
 		const onPaste = (event: ClipboardEvent) => {
 			const target = event.target as HTMLElement | null
 			if (target?.closest('input, textarea, [contenteditable="true"]')) return
@@ -782,6 +870,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }))
 		}
 		window.addEventListener('keydown', onKeyDown)
+		window.addEventListener('keyup', onKeyUp)
+		window.addEventListener('blur', onBlur)
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault()
 			const current = editor.camera.get()
@@ -804,6 +894,8 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		window.addEventListener('paste', onPaste)
 		return () => {
 			window.removeEventListener('keydown', onKeyDown)
+			window.removeEventListener('keyup', onKeyUp)
+			window.removeEventListener('blur', onBlur)
 			container.current?.removeEventListener('wheel', onWheel)
 			window.removeEventListener('paste', onPaste)
 			window.removeEventListener('duet-add-image', onAddImage)
@@ -825,7 +917,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			onDrop={onDrop}
 			onDragOver={onDragOver}
 		>
-			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} laser={laser ?? undefined} />
+			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} laser={laser ?? undefined} arrowPreview={arrowPreview} />
 			<StylePanel editor={editor} />
 			<EngineChrome editor={editor} />
 			{editingId && scene.byId.get(editingId)?.type === 'media-card' && (

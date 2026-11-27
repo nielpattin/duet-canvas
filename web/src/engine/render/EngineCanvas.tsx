@@ -1,4 +1,4 @@
-import { Fragment, useId } from 'react'
+import { useId } from 'react'
 import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
@@ -25,6 +25,7 @@ export function EngineCanvas({
 	marquee,
 	editingId = null,
 	laser,
+	arrowPreview,
 }: {
 	editor: CanvasEditor
 	width: number
@@ -32,8 +33,10 @@ export function EngineCanvas({
 	marquee?: Box | null
 	editingId?: string | null
 	laser?: Point[]
+	arrowPreview?: { start: Point; end: Point } | null
 }) {
 	const pageId = useValue(editor.currentPageId)
+	const currentTool = useValue(editor.currentToolId)
 	const camera = useValue(editor.camera)
 	const selectedIds = useValue(editor.selection.selectedIds)
 	const records = useValue('canvas-records', () => editor.store.allRecords(), [editor.store, editor])
@@ -114,11 +117,21 @@ export function EngineCanvas({
 			? arrow.points[Math.floor(arrow.points.length / 2)]
 			: { x: (arrow.start.x + arrow.end.x) / 2, y: (arrow.start.y + arrow.end.y) / 2 }
 		: null
+	const previewAngle = arrowPreview ? Math.atan2(arrowPreview.end.y - arrowPreview.start.y, arrowPreview.end.x - arrowPreview.start.x) : 0
+	const previewHead = 12 / camera.z
+	const previewColor = resolvedTheme === 'dark' ? '#f1f3f5' : '#1d1d1d'
+	const previewTip = arrowPreview
+		? [
+				{ x: arrowPreview.end.x - Math.cos(previewAngle - 0.45) * previewHead, y: arrowPreview.end.y - Math.sin(previewAngle - 0.45) * previewHead },
+				{ x: arrowPreview.end.x - Math.cos(previewAngle + 0.45) * previewHead, y: arrowPreview.end.y - Math.sin(previewAngle + 0.45) * previewHead },
+			]
+		: null
 
 	return (
 		<div
 			className="engine-canvas"
 			data-theme={resolvedTheme}
+			data-current-tool={currentTool}
 			data-selected-ids={selectedIds.join(',')}
 			data-selected-types={selectedIds.map((id) => scene.byId.get(id)?.type ?? '').join(',')}
 			data-camera-z={camera.z}
@@ -145,7 +158,7 @@ export function EngineCanvas({
 					{visible.map((shape) => {
 						const util = getShapeUtil(shape)
 						const svg = util?.renderSvg?.(shape, ctx)
-						return svg ? <Fragment key={`svg:${shape.id}`}>{svg}</Fragment> : null
+						return svg ? <g key={`svg:${shape.id}`} opacity={shape.opacity}>{svg}</g> : null
 					})}
 				</g>
 			</svg>
@@ -153,7 +166,8 @@ export function EngineCanvas({
 				{visible.map((shape) => {
 					if (shape.id === editingId && (shape.type === 'text' || shape.type === 'note')) return null
 					const util = getShapeUtil(shape)
-					return <Fragment key={`html:${shape.id}`}>{util?.renderHtml?.(shape, ctx)}</Fragment>
+					const html = util?.renderHtml?.(shape, ctx)
+					return html ? <div key={`html:${shape.id}`} style={{ opacity: shape.opacity }}>{html}</div> : null
 				})}
 				{visible.filter((shape) => openMarks.some((mark) => mark.id === shape.id)).map((shape) => {
 					const abs = absolutePosition(shape, ctx.byId)
@@ -250,6 +264,12 @@ export function EngineCanvas({
 							<circle data-arrow-start cx={arrow.start.x} cy={arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
 							<circle data-arrow-end cx={arrow.end.x} cy={arrow.end.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
 							{arrowMiddle && <circle data-arrow-middle cx={arrowMiddle.x} cy={arrowMiddle.y} r={5 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />}
+						</g>
+					)}
+					{arrowPreview && previewTip && (
+						<g data-arrow-preview>
+							<line x1={arrowPreview.start.x} y1={arrowPreview.start.y} x2={arrowPreview.end.x} y2={arrowPreview.end.y} stroke={previewColor} strokeWidth={2 / camera.z} strokeLinecap="round" opacity={0.85} />
+							<path d={`M ${previewTip[0]!.x} ${previewTip[0]!.y} L ${arrowPreview.end.x} ${arrowPreview.end.y} L ${previewTip[1]!.x} ${previewTip[1]!.y}`} fill="none" stroke={previewColor} strokeWidth={2 / camera.z} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
 						</g>
 					)}
 				</g>

@@ -10,6 +10,8 @@ import { createCanvasStore, type CanvasStore } from './model/store.ts'
 export const DEFAULT_CAMERA: Camera = { x: 0, y: 0, z: 1 }
 
 export type Cursor = string | { type: string; rotation?: number }
+export type StyleKey = 'color' | 'fill' | 'dash' | 'size'
+export type ToolStyle = Partial<Record<StyleKey, string>>
 
 export class CanvasEditor {
 	readonly store: CanvasStore
@@ -20,6 +22,8 @@ export class CanvasEditor {
 	readonly cursor = atom<Cursor>('cursor', 'default')
 	readonly currentToolId = atom<string>('currentToolId', 'select')
 	readonly isToolLocked = atom<boolean>('isToolLocked', false)
+	readonly stylePreferences = atom<Record<string, ToolStyle>>('stylePreferences', {})
+	readonly styleOpacity = atom<number>('styleOpacity', 1)
 	readonly colorScheme = atom<'light' | 'dark' | 'system'>('colorScheme', 'light')
 
 	constructor(store: CanvasStore = createCanvasStore()) {

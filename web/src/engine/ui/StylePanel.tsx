@@ -1,6 +1,7 @@
 import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import type { TLShape } from '@tldraw/tlschema'
+import { DEFAULT_TOOL_STYLES } from '../interaction/tools.ts'
 
 const COLORS: Array<[string, string]> = [
 	['black', '#1d1d1d'],
@@ -19,15 +20,30 @@ const COLORS: Array<[string, string]> = [
 
 export function StylePanel({ editor }: { editor: CanvasEditor }) {
 	const selectedIds = useValue(editor.selection.selectedIds)
+	const tool = useValue(editor.currentToolId)
+	const preferences = useValue(editor.stylePreferences)
+	const styleOpacity = useValue(editor.styleOpacity)
 	const scheme = useValue(editor.colorScheme)
 	const records = useValue('style-panel-records', () => editor.store.allRecords(), [editor.store, editor])
 	const shapes = selectedIds
 		.map((id) => records.find((record) => record.typeName === 'shape' && record.id === id) as TLShape | undefined)
 		.filter(Boolean) as TLShape[]
 	const first = shapes[0]
-	const props = (first?.props ?? { color: 'black', fill: 'none', dash: 'draw', size: 'm' }) as Record<string, unknown>
+	const styleKind = tool.startsWith('geo:') ? 'geo' : tool
+	const toolDefaults = DEFAULT_TOOL_STYLES[styleKind]
+	const selectedProps = first?.props as Record<string, unknown> | undefined
+	const supports = selectedProps ? ['color', 'fill', 'dash', 'size'].some((key) => key in selectedProps) : !!toolDefaults
+	const props = (selectedProps ?? { ...toolDefaults, ...(preferences[styleKind] ?? {}) }) as Record<string, unknown>
 	const dark = scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
 	const apply = (key: string, value: string) => {
+		if (!shapes.length) {
+			if (!toolDefaults) return
+			editor.stylePreferences.set({
+				...preferences,
+				[styleKind]: { ...(preferences[styleKind] ?? {}), [key]: value },
+			})
+			return
+		}
 		editor.run(() => {
 			editor.store.put(
 				shapes
@@ -36,9 +52,19 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 			)
 		})
 	}
+	const applyOpacity = (value: number) => {
+		if (!shapes.length) {
+			editor.styleOpacity.set(value)
+			return
+		}
+		editor.run(() => {
+			editor.store.put(shapes.filter((shape) => !shape.isLocked).map((shape) => ({ ...shape, opacity: value } as TLShape)))
+		})
+	}
 	const ink = dark ? '#f1f3f5' : '#1d1d1d'
 	const activeBg = dark ? '#2b2b2b' : '#f1f3f5'
-	const has = (key: string) => (first ? key in (first.props as object) : ['fill', 'dash', 'size'].includes(key))
+	const has = (key: string) => (selectedProps ? key in selectedProps : !!toolDefaults && key in toolDefaults)
+	if (!supports) return null
 	const square = (key: string, children: React.ReactNode, active: boolean, onClick: () => void, attrs: Record<string, string>) => (
 		<button
 			key={key}
@@ -100,7 +126,8 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 				right: 8,
 				zIndex: 6,
 				width: 148,
-				height: 284,
+				height: 'auto',
+				paddingBottom: 4,
 				boxSizing: 'border-box',
 				overflow: 'hidden',
 				background: '#ffffff',
@@ -134,10 +161,18 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 					</button>
 				))}
 			</div>
-			<div style={{ height: 44, padding: '4px 12px 0', display: 'flex', alignItems: 'center' }}>
-				<div style={{ position: 'relative', width: '100%', height: 2, background: '#4263eb', borderRadius: 2 }}>
-					<span style={{ position: 'absolute', right: -9, top: -8, width: 18, height: 18, borderRadius: '50%', background: '#fff', border: `2px solid ${ink}`, boxSizing: 'border-box' }} />
-				</div>
+			<div style={{ height: 36, padding: '6px 12px 0', display: 'flex', alignItems: 'center' }}>
+				<input
+					data-style-opacity
+					aria-label="Opacity"
+					type="range"
+					min="0"
+					max="1"
+					step="0.05"
+					value={first?.opacity ?? styleOpacity}
+					onChange={(event) => applyOpacity(Number(event.target.value))}
+					style={{ width: '100%', accentColor: '#4263eb', cursor: 'pointer' }}
+				/>
 			</div>
 			<div style={{ borderTop: '1px solid #e9ecef', paddingTop: 4 }}>
 				{has('fill') && (

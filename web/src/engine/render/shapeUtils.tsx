@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { b64Vecs, type TLAsset, type TLBinding, type TLShape } from '@tldraw/tlschema'
-import { ARROW_TERMINAL_GAP, arrowheadPath, circleArc, circleEllipseIntersection, circleRectIntersections, circleThrough, distanceToQuadratic, quadraticBounds, quadraticPoint, terminalPoint } from '../geometry/arrow.ts'
+import { ARROW_TERMINAL_GAP, arrowheadPath, bendControl, circleArc, circleEllipseIntersection, circleRectIntersections, circleThrough, distanceToQuadratic, quadraticBounds, quadraticPoint, terminalPoint } from '../geometry/arrow.ts'
 import type { Box, Point } from '../model/geometry.ts'
 import { CAPTION_H } from '../model/mediaCard.ts'
 import { RichText } from './RichText.tsx'
@@ -896,6 +896,21 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 			const sourcePoint = source ? boundIntersection(source, circle, targetCenter, ctx) ?? centerOf(source, ctx) : sourceCenter
 			const targetPoint = target ? boundIntersection(target, circle, sourceCenter, ctx) ?? centerOf(target, ctx) : targetCenter
 			const full = circleArc(circle, sourcePoint, targetPoint, middle, 40)
+			const chord = Math.hypot(targetPoint.x - sourcePoint.x, targetPoint.y - sourcePoint.y)
+			let arcLength = 0
+			for (let i = 1; i < full.length; i++) {
+				arcLength += Math.hypot(full[i]!.x - full[i - 1]!.x, full[i]!.y - full[i - 1]!.y)
+			}
+			// A bound terminal can sit on the far side of the circle, making the
+			// "arc through the bend" almost a full loop. Fall back to the shallow
+			// quadratic bow instead of drawing a circle around the whole canvas.
+			if (chord > 1 && arcLength > chord * 3) {
+				const start = arrowEndpoint(source!, startBinding, sourceCenter, targetCenter, headStart !== 'none', ctx)
+				const end = arrowEndpoint(target!, endBinding, targetCenter, sourceCenter, headEnd !== 'none', ctx)
+				const control = bendControl(start, end, bend)
+				const points = Array.from({ length: 33 }, (_, index) => quadraticPoint(start, control, end, index / 32))
+				return { start, end, elbow: false, control: null, points }
+			}
 			const points = trimPolyline(full, headStart !== 'none' && !!startBinding ? ARROW_TERMINAL_GAP : 0, headEnd !== 'none' && !!endBinding ? ARROW_TERMINAL_GAP : 0)
 			return { start: points[0] ?? sourcePoint, end: points[points.length - 1] ?? targetPoint, elbow: false, control: null, points }
 		}
@@ -1029,7 +1044,7 @@ class ArrowUtil extends ShapeUtil {
 		const startFrom = geometry.control ?? geometry.points[1] ?? geometry.end
 		const endFrom = geometry.control ?? geometry.points[geometry.points.length - 2] ?? geometry.start
 		return (
-			<g key={shape.id}>
+			<g key={shape.id} data-shape-id={shape.id}>
 				<path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArray} />
 				{arrowheadElement(String(props.arrowheadStart ?? 'none'), geometry.start, startFrom, color, strokeWidth)}
 				{arrowheadElement(String(props.arrowheadEnd ?? 'arrow'), geometry.end, endFrom, color, strokeWidth)}

@@ -1,6 +1,7 @@
 import { createBindingId, createShapeId, type TLBinding, type TLShape } from '@tldraw/tlschema'
 import type { IndexKey } from '@tldraw/utils'
 import type { Point } from '../model/geometry.ts'
+import type { ToolStyle } from '../editor.ts'
 
 export interface CreatedArrow {
 	shape: TLShape
@@ -13,7 +14,8 @@ export function createArrow(
 	sourceId: string | undefined,
 	targetId: string | undefined,
 	pageId: string,
-	index: IndexKey
+	index: IndexKey,
+	style?: ToolStyle
 ): CreatedArrow {
 	const shape = {
 		id: createShapeId(),
@@ -30,10 +32,10 @@ export function createArrow(
 		props: {
 			kind: 'arc',
 			labelColor: 'black',
-			color: 'black',
-			fill: 'none',
-			dash: 'draw',
-			size: 'm',
+			color: style?.color ?? 'black',
+			fill: style?.fill ?? 'none',
+			dash: style?.dash ?? 'draw',
+			size: style?.size ?? 'm',
 			arrowheadStart: 'none',
 			arrowheadEnd: 'arrow',
 			font: 'draw',
