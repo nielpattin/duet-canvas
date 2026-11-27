@@ -627,11 +627,22 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const existing = currentScene.bindings.find((binding) => binding.fromId === shape.id && (binding.props as { terminal?: string }).terminal === current.terminal)
 			if (target) {
 				const targetBox = shapeBounds(target, ctx)
-				props[current.terminal] = { x: targetBox.x + targetBox.w / 2, y: targetBox.y + targetBox.h / 2 }
+				const center = { x: targetBox.x + targetBox.w / 2, y: targetBox.y + targetBox.h / 2 }
+				// The terminal stays where the pointer is inside the shape, and
+				// snaps to the centre near it, as in the reference.
+				const isPrecise = Math.hypot(point.x - center.x, point.y - center.y) > 16 / camera.z
+				const normalizedAnchor = isPrecise
+					? {
+							x: Math.min(1, Math.max(0, (point.x - targetBox.x) / (targetBox.w || 1))),
+							y: Math.min(1, Math.max(0, (point.y - targetBox.y) / (targetBox.h || 1))),
+						}
+					: { x: 0.5, y: 0.5 }
+				props[current.terminal] = isPrecise ? point : center
+				const bindingProps = { terminal: current.terminal, normalizedAnchor, isExact: false, isPrecise, snap: 'none' }
 				if (existing) {
-					editor.store.put([{ ...existing, toId: target.id, props: { ...(existing.props as object), normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' } } as TLRecord])
+					editor.store.put([{ ...existing, toId: target.id, props: { ...(existing.props as object), ...bindingProps } } as TLRecord])
 				} else {
-					editor.store.put([{ id: createBindingId(), typeName: 'binding', type: 'arrow', fromId: shape.id, toId: target.id, props: { terminal: current.terminal, normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' }, meta: {} } as TLRecord])
+					editor.store.put([{ id: createBindingId(), typeName: 'binding', type: 'arrow', fromId: shape.id, toId: target.id, props: bindingProps, meta: {} } as TLRecord])
 				}
 			} else {
 				props[current.terminal] = point

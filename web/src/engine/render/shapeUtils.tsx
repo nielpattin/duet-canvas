@@ -1007,23 +1007,42 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 	const full = circle ? circleArc(circle, startHandle, endHandle, bendPoint, 64) : [startHandle, endHandle]
 
 	const [startGuide, afterStart] = splitAtExit(full, source, ctx)
-	const overlapping = afterStart.length < 2 || (!!target && containsPoint(target, afterStart[0]!, ctx))
-	const [clipped, endGuide] = overlapping ? [full, []] : splitAtEntry(afterStart, target, ctx)
-	const body = overlapping || polylineLength(clipped) < 1 ? full : clipped
-	const clippedBody = body !== full
+	const exit = afterStart[0] ?? startHandle
+	const [body, endGuide] = splitAtEntry(afterStart, target, ctx)
+	const blocked = afterStart.length < 2 || (!!target && containsPoint(target, exit, ctx)) || polylineLength(body) < ARROW_MIN_LENGTH
+	if (blocked) {
+		// The shapes touch or overlap, leaving no room between them. Like the
+		// reference, draw a minimum-length stub where the path leaves the start shape.
+		const along =
+			polylineLength(afterStart) >= ARROW_MIN_LENGTH
+				? afterStart
+				: [exit, { x: exit.x + (dx / length) * ARROW_MIN_LENGTH, y: exit.y + (dy / length) * ARROW_MIN_LENGTH }]
+		const points = trimPolyline(along, 0, polylineLength(along) - ARROW_MIN_LENGTH)
+		return {
+			start: points[0] ?? exit,
+			end: points[points.length - 1] ?? exit,
+			startHandle,
+			endHandle,
+			middle: circle ? bendPoint : pointAlongPolyline(points, 0.5),
+			startGuide,
+			endGuide: [],
+			elbow: false,
+			points,
+		}
+	}
 
-	const startGap = clippedBody && startBinding && headStart !== 'none' ? ARROW_TERMINAL_GAP : 0
-	const endGap = clippedBody && endBinding && headEnd !== 'none' ? ARROW_TERMINAL_GAP : 0
+	const startGap = startBinding && headStart !== 'none' ? ARROW_TERMINAL_GAP : 0
+	const endGap = endBinding && headEnd !== 'none' ? ARROW_TERMINAL_GAP : 0
 	const gapScale = startGap + endGap > 0 ? Math.min(1, Math.max(0, (polylineLength(body) - ARROW_MIN_LENGTH) / (startGap + endGap))) : 0
 	const points = trimPolyline(body, startGap * gapScale, endGap * gapScale)
 	return {
-		start: points[0] ?? startHandle,
+		start: points[0] ?? exit,
 		end: points[points.length - 1] ?? endHandle,
 		startHandle,
 		endHandle,
 		middle: circle ? bendPoint : pointAlongPolyline(body, 0.5),
-		startGuide: clippedBody ? startGuide : [],
-		endGuide: clippedBody ? endGuide : [],
+		startGuide,
+		endGuide,
 		elbow: false,
 		points,
 	}
