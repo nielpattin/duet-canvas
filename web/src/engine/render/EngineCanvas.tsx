@@ -1,10 +1,22 @@
-import { Fragment } from 'react'
+import { Fragment, useId } from 'react'
 import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
 import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
+
+const GRID_STEPS = [
+	{ min: -1, mid: 0.15, step: 64 },
+	{ min: 0.05, mid: 0.375, step: 16 },
+	{ min: 0.15, mid: 1, step: 4 },
+	{ min: 0.7, mid: 2.5, step: 1 },
+]
+
+function modulate(value: number, [fromLow, fromHigh]: [number, number], [toLow, toHigh]: [number, number]) {
+	const result = toLow + ((value - fromLow) / (fromHigh - fromLow)) * (toHigh - toLow)
+	return Math.max(0, Math.min(1, result))
+}
 
 export function EngineCanvas({
 	editor,
@@ -29,6 +41,19 @@ export function EngineCanvas({
 	const scene = buildScene(records, pageId)
 	const resolvedTheme = colorScheme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : colorScheme
 	const ctx = sceneContext(scene, resolvedTheme)
+	const gridId = useId().replace(/:/g, '')
+	const gridDots = GRID_STEPS.map(({ min, mid, step }) => {
+		const size = step * 10 * camera.z
+		const x = 0.5 - camera.x * camera.z
+		const y = 0.5 - camera.y * camera.z
+		return {
+			step,
+			size,
+			x: x > 0 ? x % size : size + (x % size),
+			y: y > 0 ? y % size : size + (y % size),
+			opacity: camera.z < mid ? modulate(camera.z, [min, mid], [0, 1]) : 1,
+		}
+	})
 	const view = { x: camera.x, y: camera.y, w: width / camera.z, h: height / camera.z }
 	const margin = 200 / camera.z
 	const visible = scene.ordered.filter((shape) => {
@@ -101,13 +126,20 @@ export function EngineCanvas({
 			data-camera-x={camera.x}
 			data-camera-y={camera.y}
 			data-editing-id={editingId ?? ''}
-			style={{
-				width,
-				height,
-				backgroundSize: `${40 * camera.z}px ${40 * camera.z}px, ${10 * camera.z}px ${10 * camera.z}px`,
-				backgroundPosition: `${-camera.x * camera.z - 4}px ${-camera.y * camera.z - 4}px`,
-			}}
+			style={{ width, height }}
 		>
+			<svg className="engine-grid" width={width} height={height} aria-hidden="true">
+				<defs>
+					{gridDots.map(({ step, size, x, y, opacity }) => (
+						<pattern key={step} id={`${gridId}-${step}`} width={size} height={size} patternUnits="userSpaceOnUse">
+							<circle className="engine-grid-dot" cx={x} cy={y} r={1} opacity={opacity} />
+						</pattern>
+					))}
+				</defs>
+				{gridDots.map(({ step }) => (
+					<rect key={step} width="100%" height="100%" fill={`url(#${gridId}-${step})`} />
+				))}
+			</svg>
 			<svg className="engine-svg" width={width} height={height}>
 				<g transform={svgTransform}>
 					{visible.map((shape) => {

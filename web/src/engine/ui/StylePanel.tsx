@@ -39,8 +39,9 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 	const ink = dark ? '#f1f3f5' : '#1d1d1d'
 	const activeBg = dark ? '#2b2b2b' : '#f1f3f5'
 	const has = (key: string) => (first ? key in (first.props as object) : ['fill', 'dash', 'size'].includes(key))
-	const square = (children: React.ReactNode, active: boolean, onClick: () => void, attrs: Record<string, string>) => (
+	const square = (key: string, children: React.ReactNode, active: boolean, onClick: () => void, attrs: Record<string, string>) => (
 		<button
+			key={key}
 			{...attrs}
 			onClick={onClick}
 			aria-label={attrs['aria-label']}
@@ -142,7 +143,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 				{has('fill') && (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
 						{['none', 'semi', 'solid'].map((value) =>
-							square(fillIcon(value), props.fill === value, () => apply('fill', value), {
+							square(value, fillIcon(value), props.fill === value, () => apply('fill', value), {
 								'data-style': 'fill',
 								'data-value': value,
 								'aria-label': `Fill ${value}`,
@@ -153,7 +154,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 				{has('dash') && (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
 						{['draw', 'dashed', 'dotted', 'solid'].map((value) =>
-							square(dashIcon(value), props.dash === value, () => apply('dash', value), {
+							square(value, dashIcon(value), props.dash === value, () => apply('dash', value), {
 								'data-style': 'dash',
 								'data-value': value,
 								'aria-label': `Dash ${value}`,
@@ -165,6 +166,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
 						{['s', 'm', 'l'].map((value) =>
 							square(
+								value,
 								<span style={{ font: '600 13px IBM Plex Sans, sans-serif', textTransform: 'uppercase' }}>{value}</span>,
 								props.size === value,
 								() => apply('size', value),

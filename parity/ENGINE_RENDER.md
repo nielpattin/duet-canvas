@@ -9,15 +9,17 @@ with a camera, culls off-screen shapes and uses HTML for text.
 - Fixture: `web/src/engine/spike/fixture.json`, page camera `(0, 0, 1)`.
 - Viewport: `1700 x 900`.
 - Comparison crop: `(60, 60, 700, 450)` of the reference app and the engine.
-- `mean abs error`: **2.36 / 255**
-- pixels over 16 delta: **2.98%**
-- pixels over 32 delta: **2.02%**
+- `mean abs error`: **2.08 / 255**
+- pixels over 16 delta: **2.75%**
+- pixels over 32 delta: **1.80%**
 
 The first store-driven pass measured 12.23 / 10.73% / 9.66%. Exact Shantell Sans
-Informal metrics, IBM Plex Medium for sans labels, geo stroke weights, the
-minor/major dot grid and the 0.125 px page-origin offset brought the crop to
-2.36 / 2.98% / 2.02%. The remaining gap is the reference's hand-drawn stroke
-jitter and the app chrome.
+Informal metrics, IBM Plex Medium for sans labels, geo stroke weights and the
+0.125 px page-origin offset brought the crop to 2.08 / 2.75% / 1.80%. The grid
+is now the reference's four-step SVG pattern algorithm with the same spacing,
+dot radius and zoom opacity thresholds; empty background patches are
+pixel-identical at 100% in light and dark. The remaining gap is the reference's
+hand-drawn stroke jitter and the app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.

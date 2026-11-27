@@ -17,5 +17,5 @@ This is a smoke test, not a full Lighthouse/axe audit. Full-page evidence:
 `parity/spikes/engine-full.png`.
 
 Visual evidence remains the canvas crop gate in `parity/ENGINE_RENDER.md`
-(mean 2.36, over-16 2.98%, over-32 2.02%) plus the full-page light/dark audit in
+(mean 2.08, over-16 2.75%, over-32 1.80%) plus the full-page light/dark audit in
 `parity/AUDIT.md`. The strict gate is not signed off.

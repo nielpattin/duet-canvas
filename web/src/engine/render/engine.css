@@ -10,11 +10,18 @@
 	position: relative;
 	overflow: hidden;
 	background-color: #f9fafb;
-	background-image:
-		radial-gradient(circle, #6d6d6d 0.65px, transparent 0.75px),
-		radial-gradient(circle, #e1e2e3 0.55px, #eeeff0 0.7px, transparent 0.8px);
-	background-size: 40px 40px, 10px 10px;
-	background-position: 0 0;
+}
+
+.engine-grid {
+	position: absolute;
+	inset: 0;
+	display: block;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.engine-grid-dot {
+	fill: hsl(0, 0%, 43%);
 }
 
 .engine-svg {
@@ -40,9 +47,10 @@
 
 .engine-canvas[data-theme='dark'] {
 	background-color: #101011;
-	background-image:
-		radial-gradient(circle, #666 0.55px, transparent 0.65px),
-		radial-gradient(circle, #1e1e1f 0.55px, #242425 0.7px, transparent 0.8px);
+}
+
+.engine-canvas[data-theme='dark'] .engine-grid-dot {
+	fill: hsl(0, 0%, 40%);
 }
 
 
