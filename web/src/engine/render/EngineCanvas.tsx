@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { buildScene, sceneContext } from './scene.ts'
-import { absolutePosition, arrowBindingHandle, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
+import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
 
 const GRID_STEPS = [
@@ -18,15 +18,8 @@ function modulate(value: number, [fromLow, fromHigh]: [number, number], [toLow, 
 	return Math.max(0, Math.min(1, result))
 }
 
-function bindingGuidePath(from: Point, to: Point): string {
-	const dx = to.x - from.x
-	const dy = to.y - from.y
-	const length = Math.hypot(dx, dy) || 1
-	const control = {
-		x: (from.x + to.x) / 2 - (dy / length) * length * 0.16,
-		y: (from.y + to.y) / 2 + (dx / length) * length * 0.16,
-	}
-	return `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}`
+function guidePath(points: Point[]): string {
+	return points.length > 1 ? `M ${points.map((point) => `${point.x} ${point.y}`).join(' L ')}` : ''
 }
 
 export function EngineCanvas({
@@ -126,13 +119,6 @@ export function EngineCanvas({
 	})
 	const selectedArrow = singleArrow
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
-	const arrowStartHandle = selectedArrow ? arrowBindingHandle(selectedArrow, 'start', ctx) : null
-	const arrowEndHandle = selectedArrow ? arrowBindingHandle(selectedArrow, 'end', ctx) : null
-	const arrowMiddle = arrow
-		? arrow.points.length > 2
-			? arrow.points[Math.floor(arrow.points.length / 2)]
-			: { x: (arrow.start.x + arrow.end.x) / 2, y: (arrow.start.y + arrow.end.y) / 2 }
-		: null
 	const previewAngle = arrowPreview ? Math.atan2(arrowPreview.end.y - arrowPreview.start.y, arrowPreview.end.x - arrowPreview.start.x) : 0
 	const previewHead = 12 / camera.z
 	const previewColor = resolvedTheme === 'dark' ? '#f1f3f5' : '#1d1d1d'
@@ -283,10 +269,10 @@ export function EngineCanvas({
 					))}
 					{arrow && (
 						<g>
-							{arrowStartHandle && (
+							{arrow.startGuide.length > 1 && (
 								<path
 									data-arrow-guide-start
-									d={bindingGuidePath(arrow.startEdge, arrowStartHandle)}
+									d={guidePath(arrow.startGuide)}
 									fill="none"
 									stroke={resolvedTheme === 'dark' ? '#868e96' : '#adb5bd'}
 									strokeWidth={selectionStroke}
@@ -294,10 +280,10 @@ export function EngineCanvas({
 									strokeLinecap="round"
 								/>
 							)}
-							{arrowEndHandle && (
+							{arrow.endGuide.length > 1 && (
 								<path
 									data-arrow-guide-end
-									d={bindingGuidePath(arrow.endEdge, arrowEndHandle)}
+									d={guidePath(arrow.endGuide)}
 									fill="none"
 									stroke={resolvedTheme === 'dark' ? '#868e96' : '#adb5bd'}
 									strokeWidth={selectionStroke}
@@ -305,9 +291,9 @@ export function EngineCanvas({
 									strokeLinecap="round"
 								/>
 							)}
-							<circle data-arrow-start cx={arrowStartHandle?.x ?? arrow.start.x} cy={arrowStartHandle?.y ?? arrow.start.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
-							<circle data-arrow-end cx={arrowEndHandle?.x ?? arrow.end.x} cy={arrowEndHandle?.y ?? arrow.end.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
-							{arrowMiddle && <circle data-arrow-middle cx={arrowMiddle.x} cy={arrowMiddle.y} r={5 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />}
+							<circle data-arrow-start cx={arrow.startHandle.x} cy={arrow.startHandle.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							<circle data-arrow-end cx={arrow.endHandle.x} cy={arrow.endHandle.y} r={6 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />
+							{!arrow.elbow && <circle data-arrow-middle cx={arrow.middle.x} cy={arrow.middle.y} r={5 / camera.z} fill="#ffffff" stroke="#4263eb" strokeWidth={selectionStroke} />}
 						</g>
 					)}
 					{arrowPreview && previewTip && (

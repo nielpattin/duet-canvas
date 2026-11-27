@@ -20,7 +20,7 @@ import { getIndexAbove } from '@tldraw/utils'
 import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, toolStyle, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
-import { arrowBendAnchor, arrowBindingHandle, arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
+import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
 
 type Drag =
 	| { mode: 'pan'; startX: number; startY: number; camera: Camera; right?: boolean }
@@ -116,14 +116,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const ctx = sceneContext(scene)
 			const geometry = arrowGeometry(selectedArrow, ctx)
 			const tolerance = 10 / camera.z
-			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
-			const startHandle = arrowBindingHandle(selectedArrow, 'start', ctx) ?? geometry.start
-			const endHandle = arrowBindingHandle(selectedArrow, 'end', ctx) ?? geometry.end
+			const { middle, startHandle, endHandle } = geometry
 			if (Math.hypot(point.x - startHandle.x, point.y - startHandle.y) <= tolerance || Math.hypot(point.x - endHandle.x, point.y - endHandle.y) <= tolerance) {
 				setCursor('crosshair')
 				return
 			}
-			if (middle && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
+			if (!geometry.elbow && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
 				setCursor('grab')
 				return
 			}
@@ -441,16 +439,16 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const ctx = sceneContext(scene)
 			const geometry = arrowGeometry(selectedArrow, ctx)
 			const tolerance = 10 / camera.z
-			const middle = geometry.points.length > 2 ? geometry.points[Math.floor(geometry.points.length / 2)] : { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
+			const middle = geometry.middle
 			for (const terminal of ['start', 'end'] as const) {
-				const pointAt = arrowBindingHandle(selectedArrow, terminal, ctx) ?? (terminal === 'start' ? geometry.start : geometry.end)
+				const pointAt = terminal === 'start' ? geometry.startHandle : geometry.endHandle
 				if (Math.hypot(point.x - pointAt.x, point.y - pointAt.y) <= tolerance) {
 					drag.current = { mode: 'arrow-terminal', shape: selectedArrow, terminal, before: snapshotStore() }
 					capture(event)
 					return
 				}
 			}
-			if (middle && (selectedArrow.props as { kind?: string }).kind !== 'elbow' && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
+			if (!geometry.elbow && (selectedArrow.props as { kind?: string }).kind !== 'elbow' && Math.hypot(point.x - middle.x, point.y - middle.y) <= tolerance) {
 				drag.current = { mode: 'arrow-bend', shape: selectedArrow, before: snapshotStore() }
 				capture(event)
 				return
@@ -649,13 +647,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const shape = editor.store.get(current.shape.id) as TLShape | undefined
 			if (!shape) return
 			const ctx = sceneContext(currentScene)
-			const anchor = arrowBendAnchor(shape, ctx)
-			const dx = anchor.end.x - anchor.start.x
-			const dy = anchor.end.y - anchor.start.y
+			const { startHandle, endHandle } = arrowGeometry(shape, ctx)
+			const dx = endHandle.x - startHandle.x
+			const dy = endHandle.y - startHandle.y
 			const length = Math.hypot(dx, dy) || 1
-			const middle = { x: (anchor.start.x + anchor.end.x) / 2, y: (anchor.start.y + anchor.end.y) / 2 }
-			const rawBend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
-			const bend = Math.max(-length / 2, Math.min(length / 2, rawBend))
+			const middle = { x: (startHandle.x + endHandle.x) / 2, y: (startHandle.y + endHandle.y) / 2 }
+			const bend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
 			editor.store.put([{ ...shape, x: 0, y: 0, props: { ...(shape.props as object), bend } } as TLShape])
 			return
 		}
