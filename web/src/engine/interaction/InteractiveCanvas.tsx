@@ -663,7 +663,9 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const dy = endHandle.y - startHandle.y
 			const length = Math.hypot(dx, dy) || 1
 			const middle = { x: (startHandle.x + endHandle.x) / 2, y: (startHandle.y + endHandle.y) / 2 }
-			const bend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
+			const rawBend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
+			// Snap to a straight arrow when the handle is dragged close to the chord.
+			const bend = Math.abs(rawBend) < 10 / camera.z ? 0 : rawBend
 			editor.store.put([{ ...shape, x: 0, y: 0, props: { ...(shape.props as object), bend } } as TLShape])
 			return
 		}
