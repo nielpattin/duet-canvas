@@ -29,3 +29,9 @@ export const mediaCardProps = {
 	name: T.string,
 	caption: T.string,
 }
+
+declare module '@tldraw/tlschema' {
+	interface TLGlobalShapePropsMap {
+		'media-card': MediaCardProps
+	}
+}

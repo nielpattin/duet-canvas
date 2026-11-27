@@ -131,8 +131,10 @@ export function TextEditorOverlay({
 		}
 		const current = editor.store.get(shape.id) as TLShape | undefined
 		if (current) {
+			const meta = current.meta as { kind?: string; status?: string; answeredBy?: string }
+			const nextMeta = meta.kind === 'mark' && meta.status === 'answered' ? { ...meta, status: 'open', answeredBy: undefined } : meta
 			editor.run(() => {
-				editor.store.put([{ ...current, props: { ...(current.props as object), richText: content } } as TLShape])
+				editor.store.put([{ ...current, meta: nextMeta, props: { ...(current.props as object), richText: content } } as TLShape])
 			})
 		}
 		onDone()

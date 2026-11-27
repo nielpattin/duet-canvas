@@ -17,11 +17,11 @@ distribution if the visual similarity is a concern.
 MIT notices stay in the installed packages and in the distributed notices.
 These packages are data-layer building blocks, not the tldraw editor or UI.
 
-## Removed before shipping
+## Removed
 
-`tldraw`, `@tldraw/editor`, `@tldraw/sync`, `@tldraw/sync-core`, `@tldraw/driver`
-are tldraw-licensed. They may be used only in the throwaway reference checkout;
-they must not appear in the production dependency graph.
+`tldraw`, `@tldraw/editor`, `@tldraw/sync`, `@tldraw/sync-core` and `@tldraw/driver`
+are tldraw-licensed. They are not in the production dependency graph after the
+engine cutover; the reference checkout is only used to capture goldens.
 
 ## Fonts
 
@@ -42,7 +42,8 @@ Each icon/cursor is redrawn from the measured reference and gets a row here:
 
 | Asset | Source | License | Date | SHA-256 |
 | --- | --- | --- | --- | --- |
-| _none yet_ | | | | |
+| Engine chrome/tool icons | drawn in-house, inline SVG | MIT (this repo) | 2026-11-27 | n/a |
+| Agent spark badge | drawn in-house | MIT (this repo) | 2026-11-27 | n/a |
 
 ## Reference material
 

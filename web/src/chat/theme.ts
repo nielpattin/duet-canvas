@@ -1,22 +1,12 @@
 import { useSyncExternalStore } from 'react'
 
-// The chat panel lives outside <Tldraw>, so it cannot read tldraw's theme from context. App's onMount feeds it in
-// (setDarkMode) from the editor's user preference, which also covers "system" and live changes.
+// The chat panel lives outside the canvas, so the engine feeds it the resolved
+// light/dark value (setDarkMode) and live theme changes.
 function guessDark() {
-	try {
-		for (const key of Object.keys(localStorage)) {
-			if (!key.startsWith('TLDRAW_USER_DATA')) continue
-			const scheme = JSON.parse(localStorage.getItem(key) ?? '{}')?.user?.colorScheme
-			if (scheme === 'dark') return true
-			if (scheme === 'system') return matchMedia('(prefers-color-scheme: dark)').matches
-		}
-	} catch {
-		// unreadable preference: fall through to light
-	}
-	return false
+	return matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-// The guess only avoids a light flash before the editor mounts; the editor's value replaces it right after.
+// The guess only avoids a light flash before the editor mounts; the engine's value replaces it right after.
 let dark = guessDark()
 const listeners = new Set<() => void>()
 

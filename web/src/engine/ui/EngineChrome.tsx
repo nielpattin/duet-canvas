@@ -5,6 +5,8 @@ import type { CanvasEditor } from '../editor.ts'
 import { zoomAtViewportPoint } from '../model/camera.ts'
 import { createPage, sortedPages } from '../model/page.ts'
 import { cloneShapes } from '../interaction/clipboard.ts'
+import { ChatToggle } from '../../chat/ChatPanel.tsx'
+import { setDarkMode } from '../../chat/theme.ts'
 
 const TOOLS: Array<[string, string, string]> = [
 	['select', 'Select', 'M5 3l11 7-5 1-2 5z'],
@@ -73,6 +75,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	}
 	const setTheme = (next: 'light' | 'dark' | 'system') => {
 		editor.colorScheme.set(next)
+		setDarkMode(next === 'dark' || (next === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
 		setMenu(false)
 	}
 	return (
@@ -98,7 +101,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 			</div>
 			<div data-engine-status onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8, alignItems: 'center', font: '12px IBM Plex Sans, sans-serif', zIndex: 7 }}>
 				<span data-open-marks={markCount} onClick={() => { const mark = openMarks[0]; if (!mark) return; editor.selection.select([mark.id]); const box = { x: mark.x, y: mark.y, w: 200, h: 200 }; const current = editor.camera.get(); editor.camera.set({ ...current, x: box.x + box.w / 2 - window.innerWidth / 2, y: box.y + box.h / 2 - window.innerHeight / 2 }) }} style={{ ...pill, borderColor: markCount > 0 ? '#e0457b' : '#e5e7eb', color: markCount > 0 ? '#e0457b' : '#1d1d1d' }}>{itemCount} items · {markCount} open marks</span>
-				<button title="Agent chat" style={pill}>Agent chat</button>
+				<ChatToggle />
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
 			<div data-engine-toolbar onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>

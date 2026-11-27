@@ -1,0 +1,25 @@
+# Parity audit
+
+Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Types | `pnpm -r typecheck` | pass (server, web) |
+| Engine tests | `pnpm test:engine` | pass |
+| Server tests | `pnpm --filter server test` | 13/13 |
+| Render/interaction regression | `pnpm test:render` | 8/8; canvas drift mean 5.35, over-16 7.37%, over-32 3.83% |
+| Production build | `pnpm --filter web build` | pass |
+| Cutover smoke | `/` from the built server on 5859 | engine canvas, chrome and chat toggle mount |
+| Storage round-trip | `node server/scripts/storage-spike.ts .parity/data/canvas.db` | PASS |
+
+## Not yet signed off
+
+- The full-page chrome is not pixel-diffed against `goldens/`; chrome layout,
+  icons and dark surfaces still differ.
+- Dark mode changes the canvas paper/grid but not every renderer label palette.
+- Elbow routing still differs where the reference chooses a non-midpoint route.
+- The old mark-assistant extras (clear answered marks, automatic region refit on
+  every edit path) are only partly ported.
+- `pnpm test:visual` still needs the old reference app; the clone's server speaks
+  the new protocol.
+- No formal Lighthouse/axe run has been recorded.

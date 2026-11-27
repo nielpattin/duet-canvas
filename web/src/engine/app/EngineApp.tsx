@@ -5,6 +5,8 @@ import { CanvasEditor } from '../editor.ts'
 import { createCanvasStore } from '../model/store.ts'
 import { SyncClient } from '../sync/client.ts'
 import { InteractiveCanvas } from '../interaction/InteractiveCanvas.tsx'
+import { ChatPanel } from '../../chat/ChatPanel.tsx'
+import { setDarkMode } from '../../chat/theme.ts'
 
 // The only direct useEffect is this reusable mount hook.
 function useMountEffect(effect: () => void | (() => void)) {
@@ -67,7 +69,10 @@ export function EngineApp() {
 		window.addEventListener('beforeunload', saveState)
 		const onMessage = (event: MessageEvent) => {
 			const data = event.data as { type?: string; theme?: 'light' | 'dark' | 'system' } | null
-			if (data?.type === 'duet-theme' && data.theme) editor.colorScheme.set(data.theme)
+			if (data?.type === 'duet-theme' && data.theme) {
+				editor.colorScheme.set(data.theme)
+				setDarkMode(data.theme === 'dark' || (data.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
+			}
 		}
 		window.addEventListener('message', onMessage)
 		const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -101,8 +106,11 @@ export function EngineApp() {
 	})
 
 	return (
-		<div ref={viewport.ref} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }}>
-			<InteractiveCanvas editor={editor} width={viewport.width} height={viewport.height} />
+		<div style={{ position: 'fixed', inset: 0, display: 'flex', overflow: 'hidden' }}>
+			<div ref={viewport.ref} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+				<InteractiveCanvas editor={editor} width={viewport.width} height={viewport.height} />
+			</div>
+			<ChatPanel />
 		</div>
 	)
 }

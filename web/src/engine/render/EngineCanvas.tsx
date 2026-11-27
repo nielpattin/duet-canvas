@@ -61,6 +61,26 @@ export function EngineCanvas({
 		}
 		if (box) markOutlines.push({ x: box.x - 12, y: box.y - 12, w: box.w + 24, h: box.h + 24 })
 	}
+	const agentShapes = visible.filter((shape) => {
+		const meta = shape.meta as { author?: string; kind?: string }
+		return meta.author === 'agent' && (meta.kind === 'agent-note' || meta.kind === 'agent-reply')
+	})
+	const selectedShape = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
+	const selectedMeta = selectedShape?.meta as { kind?: string; regionId?: string; replyTo?: string } | undefined
+	const pairMark = selectedMeta?.kind === 'mark' ? selectedShape : selectedMeta?.kind === 'agent-reply' && selectedMeta.replyTo ? scene.byId.get(selectedMeta.replyTo) : undefined
+	const pairIds = pairMark
+		? [pairMark.id, (pairMark.meta as { regionId?: string }).regionId, ...scene.ordered.filter((shape) => (shape.meta as { replyTo?: string }).replyTo === pairMark.id).map((shape) => shape.id)].filter(Boolean) as string[]
+		: []
+	const pairBoxes = pairIds.flatMap((id) => {
+		const target = scene.byId.get(id)
+		if (!target) return []
+		const bounds = shapeBounds(target, ctx)
+		return [{ x: (bounds.x - camera.x) * camera.z, y: (bounds.y - camera.y) * camera.z, w: bounds.w * camera.z, h: bounds.h * camera.z }]
+	})
+	const agentBadges = agentShapes.map((shape) => {
+		const bounds = shapeBounds(shape, ctx)
+		return { id: shape.id, x: (bounds.x + bounds.w - camera.x) * camera.z - 22, y: (bounds.y - camera.y) * camera.z + 4 }
+	})
 	const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
 	const arrowMiddle = arrow
@@ -116,6 +136,14 @@ export function EngineCanvas({
 						</button>
 					)
 				})}
+			</div>
+			<div className="engine-decorations" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+				{pairBoxes.map((box, index) => (
+					<div key={`pair:${index}`} data-pair-outline style={{ position: 'absolute', left: box.x - 4, top: box.y - 4, width: box.w + 8, height: box.h + 8, border: '2px solid #6d4aff', borderRadius: 8, boxShadow: '0 0 0 3px rgba(109,74,255,.22)' }} />
+				))}
+				{agentBadges.map((badge) => (
+					<div key={`agent:${badge.id}`} data-agent-badge={badge.id} title="Written by the agent" style={{ position: 'absolute', left: badge.x, top: badge.y, width: 20 * camera.z, height: 20 * camera.z, borderRadius: '50%', background: '#6d4aff', color: 'white', display: 'grid', placeItems: 'center', fontSize: 12 * camera.z, boxShadow: '0 1px 3px rgba(0,0,0,.35)' }}>✦</div>
+				))}
 			</div>
 			<svg className="engine-svg engine-selection" width={width} height={height}>
 				<g transform={svgTransform}>

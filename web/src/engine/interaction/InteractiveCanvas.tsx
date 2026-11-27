@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { panByViewport, viewportToPage, zoomAtViewportPoint, type Camera } from '../model/camera.ts'
-import type { Box, Point } from '../model/geometry.ts'
+import { uniteBoxes, type Box, type Point } from '../model/geometry.ts'
 import { createBindingId, createShapeId, type TLRecord, type TLShape } from '@tldraw/tlschema'
 import { EngineCanvas } from '../render/EngineCanvas.tsx'
 import { buildScene } from '../render/scene.ts'
@@ -182,6 +182,27 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			editor.store.put(cards as TLShape[])
 		})
 		editor.selection.select(cards.map((card) => card.id))
+	}
+
+	const refitRegions = () => {
+		const currentScene = buildScene(editor.store.allRecords(), pageId)
+		const ctx = sceneContext(currentScene)
+		const updates: TLShape[] = []
+		for (const shape of currentScene.ordered) {
+			const meta = shape.meta as { kind?: string; targetIds?: string[] }
+			if (meta.kind !== 'region' || !meta.targetIds?.length) continue
+			const targets = meta.targetIds.map((id) => currentScene.byId.get(id)).filter((target): target is TLShape => !!target)
+			if (targets.length === 0) continue
+			let box: Box | null = null
+			for (const target of targets) box = box ? uniteBoxes(box, shapeBounds(target, ctx)) : shapeBounds(target, ctx)
+			if (!box) continue
+			const next = { x: box.x - 12, y: box.y - 12, w: box.w + 24, h: box.h + 24 }
+			const props = shape.props as { w?: number; h?: number }
+			if (shape.x !== next.x || shape.y !== next.y || props.w !== next.w || props.h !== next.h) {
+				updates.push({ ...shape, x: next.x, y: next.y, props: { ...(shape.props as object), w: next.w, h: next.h } } as TLShape)
+			}
+		}
+		if (updates.length > 0) editor.run(() => editor.store.put(updates))
 	}
 
 	const markSelection = () => {
@@ -496,12 +517,16 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const current = drag.current
 		drag.current = null
 		if (current?.mode === 'move') {
-			if (current.moved) recordTransform(current.before)
+			if (current.moved) {
+				recordTransform(current.before)
+				refitRegions()
+			}
 			release(event)
 			return
 		}
 		if (current?.mode === 'resize' || current?.mode === 'rotate') {
 			recordTransform(current.before)
+			refitRegions()
 			release(event)
 			return
 		}
