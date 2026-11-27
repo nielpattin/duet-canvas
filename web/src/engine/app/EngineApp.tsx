@@ -4,7 +4,7 @@ import type { TLPageId, TLRecord } from '@tldraw/tlschema'
 import { CanvasEditor } from '../editor.ts'
 import { createCanvasStore } from '../model/store.ts'
 import { SyncClient } from '../sync/client.ts'
-import { EngineCanvas } from '../render/EngineCanvas.tsx'
+import { InteractiveCanvas } from '../interaction/InteractiveCanvas.tsx'
 
 // The only direct useEffect is this reusable mount hook.
 function useMountEffect(effect: () => void | (() => void)) {
@@ -57,7 +57,7 @@ export function EngineApp() {
 
 	return (
 		<div ref={viewport.ref} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }}>
-			<EngineCanvas editor={editor} width={viewport.width} height={viewport.height} />
+			<InteractiveCanvas editor={editor} width={viewport.width} height={viewport.height} />
 		</div>
 	)
 }

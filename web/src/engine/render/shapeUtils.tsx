@@ -121,6 +121,24 @@ export abstract class ShapeUtil<T extends TLShape = TLShape> {
 	abstract getBounds(shape: T, ctx: RenderContext): Box
 	renderSvg?(shape: T, ctx: RenderContext): ReactNode
 	renderHtml?(shape: T, ctx: RenderContext): ReactNode
+	hitTest(shape: T, point: Point, ctx: RenderContext, tolerance = 8): boolean {
+		const box = this.getBounds(shape, ctx)
+		return (
+			point.x >= box.x - tolerance &&
+			point.x <= box.x + box.w + tolerance &&
+			point.y >= box.y - tolerance &&
+			point.y <= box.y + box.h + tolerance
+		)
+	}
+}
+
+function distanceToSegment(point: Point, start: Point, end: Point): number {
+	const dx = end.x - start.x
+	const dy = end.y - start.y
+	const lengthSquared = dx * dx + dy * dy
+	if (lengthSquared === 0) return Math.hypot(point.x - start.x, point.y - start.y)
+	const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared))
+	return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy))
 }
 
 class GeoUtil extends ShapeUtil {
@@ -135,6 +153,18 @@ class GeoUtil extends ShapeUtil {
 			w: Number(props.w ?? 0),
 			h: Number(props.h ?? 0),
 		}
+	}
+
+	hitTest(shape: TLShape, point: Point, ctx: RenderContext, tolerance = 8): boolean {
+		const box = this.getBounds(shape, ctx)
+		const props = propsOf(shape)
+		const cx = box.x + box.w / 2
+		const cy = box.y + box.h / 2
+		const dx = point.x - cx
+		const dy = point.y - cy
+		if (props.geo === 'ellipse') return (dx * dx) / ((box.w / 2) ** 2) + (dy * dy) / ((box.h / 2) ** 2) <= 1
+		if (props.geo === 'diamond') return Math.abs(dx) / (box.w / 2) + Math.abs(dy) / (box.h / 2) <= 1
+		return super.hitTest(shape, point, ctx, tolerance)
 	}
 
 	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
@@ -381,6 +411,17 @@ class DrawUtil extends ShapeUtil {
 		}
 	}
 
+	hitTest(shape: TLShape, point: Point, ctx: RenderContext, tolerance = 8): boolean {
+		const abs = absolutePosition(shape, ctx.byId)
+		const points = this.points(shape)
+		for (let index = 1; index < points.length; index++) {
+			const start = { x: points[index - 1]!.x + abs.x, y: points[index - 1]!.y + abs.y }
+			const end = { x: points[index]!.x + abs.x, y: points[index]!.y + abs.y }
+			if (distanceToSegment(point, start, end) <= tolerance) return true
+		}
+		return false
+	}
+
 	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
 		const props = propsOf(shape)
 		const abs = absolutePosition(shape, ctx.byId)
@@ -463,6 +504,17 @@ class LineUtil extends ShapeUtil {
 		const minX = Math.min(...xs)
 		const minY = Math.min(...ys)
 		return { x: abs.x + minX, y: abs.y + minY, w: Math.max(1, Math.max(...xs) - minX), h: Math.max(1, Math.max(...ys) - minY) }
+	}
+
+	hitTest(shape: TLShape, point: Point, ctx: RenderContext, tolerance = 8): boolean {
+		const abs = absolutePosition(shape, ctx.byId)
+		const points = this.points(shape)
+		for (let index = 1; index < points.length; index++) {
+			const start = { x: points[index - 1]!.x + abs.x, y: points[index - 1]!.y + abs.y }
+			const end = { x: points[index]!.x + abs.x, y: points[index]!.y + abs.y }
+			if (distanceToSegment(point, start, end) <= tolerance) return true
+		}
+		return false
 	}
 
 	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
@@ -728,6 +780,17 @@ class ArrowUtil extends ShapeUtil {
 		const x = Math.min(start.x, end.x)
 		const y = Math.min(start.y, end.y)
 		return { x, y, w: Math.max(1, Math.abs(end.x - start.x)), h: Math.max(1, Math.abs(end.y - start.y)) }
+	}
+
+	hitTest(shape: TLShape, point: Point, ctx: RenderContext, tolerance = 8): boolean {
+		const { start, end, elbow } = arrowEndpoints(shape, ctx)
+		if (!elbow) return distanceToSegment(point, start, end) <= tolerance
+		const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+		return (
+			distanceToSegment(point, start, { x: mid.x, y: start.y }) <= tolerance ||
+			distanceToSegment(point, { x: mid.x, y: start.y }, { x: mid.x, y: end.y }) <= tolerance ||
+			distanceToSegment(point, { x: mid.x, y: end.y }, end) <= tolerance
+		)
 	}
 
 	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {

@@ -5,7 +5,7 @@ import type { TLPageId, TLRecord } from '@tldraw/tlschema'
 import fixture from '../spike/fixture.json'
 import { CanvasEditor } from '../editor.ts'
 import { createCanvasStore } from '../model/store.ts'
-import { EngineCanvas } from './EngineCanvas.tsx'
+import { InteractiveCanvas } from '../interaction/InteractiveCanvas.tsx'
 
 const store = createCanvasStore()
 store.put(fixture as unknown as TLRecord[])
@@ -14,5 +14,5 @@ editor.currentPageId.set('page:page' as TLPageId)
 editor.camera.set({ x: 0, y: 0, z: 1 })
 
 createRoot(document.getElementById('root')!).render(
-	<EngineCanvas editor={editor} width={1700} height={900} />
+	<InteractiveCanvas editor={editor} width={1700} height={900} />
 )

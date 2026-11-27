@@ -1,70 +1,51 @@
 import { Fragment } from 'react'
 import { useValue } from '@tldraw/state-react'
-import type { TLAsset, TLShape, TLBinding } from '@tldraw/tlschema'
 import type { CanvasEditor } from '../editor.ts'
-import { boxIntersects, expandBox } from '../model/geometry.ts'
-import { getShapeUtil, shapeBounds, type RenderContext } from './shapeUtils.tsx'
+import { boxIntersects, expandBox, uniteBoxes, type Box } from '../model/geometry.ts'
+import { buildScene, sceneContext } from './scene.ts'
+import { getShapeUtil, shapeBounds } from './shapeUtils.tsx'
 import './engine.css'
-
-const isShape = (record: { typeName: string }): record is TLShape => record.typeName === 'shape'
-const isBinding = (record: { typeName: string }): record is TLBinding => record.typeName === 'binding'
-const isAsset = (record: { typeName: string }): record is TLAsset => record.typeName === 'asset'
-
-function pageOf(shape: TLShape, byId: Map<string, TLShape>): string | null {
-	let parent: string = shape.parentId
-	for (let depth = 0; depth < 50; depth++) {
-		if (parent.startsWith('page:')) return parent
-		const next = byId.get(parent)
-		if (!next) return null
-		parent = next.parentId
-	}
-	return null
-}
 
 export function EngineCanvas({
 	editor,
 	width,
 	height,
+	marquee,
 }: {
 	editor: CanvasEditor
 	width: number
 	height: number
+	marquee?: Box | null
 }) {
 	const pageId = useValue(editor.currentPageId)
 	const camera = useValue(editor.camera)
+	const selectedIds = useValue(editor.selection.selectedIds)
 	const records = useValue('canvas-records', () => editor.store.allRecords(), [editor.store, editor])
-	const shapes = records.filter(isShape)
-	const byId = new Map(shapes.map((shape) => [shape.id, shape]))
-	const bindings = records.filter(isBinding)
-	const assets = new Map(records.filter(isAsset).map((asset) => [asset.id, asset]))
-	const pageShapes = shapes.filter((shape) => pageOf(shape, byId) === pageId)
-	const children = new Map<string, TLShape[]>()
-	for (const shape of pageShapes) {
-		const list = children.get(shape.parentId) ?? []
-		list.push(shape)
-		children.set(shape.parentId, list)
-	}
-	for (const list of children.values()) list.sort((a, b) => (a.index < b.index ? -1 : 1))
-
-	const ordered: TLShape[] = []
-	const visit = (shape: TLShape) => {
-		ordered.push(shape)
-		for (const child of children.get(shape.id) ?? []) visit(child)
-	}
-	for (const shape of children.get(pageId) ?? []) visit(shape)
-
-	const ctx: RenderContext = { byId, bindings, assets }
+	const scene = buildScene(records, pageId)
+	const ctx = sceneContext(scene)
 	const view = { x: camera.x, y: camera.y, w: width / camera.z, h: height / camera.z }
 	const margin = 200 / camera.z
-	const visible = ordered.filter((shape) => {
+	const visible = scene.ordered.filter((shape) => {
 		if (!getShapeUtil(shape)) return false
 		return boxIntersects(expandBox(shapeBounds(shape, ctx), margin), view)
 	})
 
+	let selectionBox: Box | null = null
+	for (const shape of scene.ordered) {
+		if (!selectedIds.includes(shape.id)) continue
+		const bounds = shapeBounds(shape, ctx)
+		selectionBox = selectionBox ? uniteBoxes(selectionBox, bounds) : bounds
+	}
 	const transform = `translate(${-camera.x * camera.z}px, ${-camera.y * camera.z}px) scale(${camera.z})`
+	const svgTransform = `translate(${-camera.x * camera.z} ${-camera.y * camera.z}) scale(${camera.z})`
+	const selectionStroke = 1.5 / camera.z
+	const handleSize = 8 / camera.z
+
 	return (
 		<div
 			className="engine-canvas"
+			data-selected-ids={selectedIds.join(',')}
+			data-camera-z={camera.z}
 			style={{
 				width,
 				height,
@@ -73,7 +54,7 @@ export function EngineCanvas({
 			}}
 		>
 			<svg className="engine-svg" width={width} height={height}>
-				<g transform={`translate(${-camera.x * camera.z} ${-camera.y * camera.z}) scale(${camera.z})`}>
+				<g transform={svgTransform}>
 					{visible.map((shape) => {
 						const util = getShapeUtil(shape)
 						const svg = util?.renderSvg?.(shape, ctx)
@@ -87,6 +68,52 @@ export function EngineCanvas({
 					return <Fragment key={`html:${shape.id}`}>{util?.renderHtml?.(shape, ctx)}</Fragment>
 				})}
 			</div>
+			<svg className="engine-svg engine-selection" width={width} height={height}>
+				<g transform={svgTransform}>
+					{selectionBox && (
+						<g>
+							<rect
+								x={selectionBox.x}
+								y={selectionBox.y}
+								width={selectionBox.w}
+								height={selectionBox.h}
+								fill="none"
+								stroke="#4263eb"
+								strokeWidth={selectionStroke}
+							/>
+							{[
+								[selectionBox.x, selectionBox.y],
+								[selectionBox.x + selectionBox.w, selectionBox.y],
+								[selectionBox.x, selectionBox.y + selectionBox.h],
+								[selectionBox.x + selectionBox.w, selectionBox.y + selectionBox.h],
+							].map(([x, y], index) => (
+								<rect
+									key={index}
+									x={x! - handleSize / 2}
+									y={y! - handleSize / 2}
+									width={handleSize}
+									height={handleSize}
+									fill="#ffffff"
+									stroke="#4263eb"
+									strokeWidth={selectionStroke}
+								/>
+							))}
+						</g>
+					)}
+					{marquee && marquee.w > 0 && marquee.h > 0 && (
+						<rect
+							x={marquee.x}
+							y={marquee.y}
+							width={marquee.w}
+							height={marquee.h}
+							fill="#4263eb"
+							fillOpacity={0.08}
+							stroke="#4263eb"
+							strokeWidth={selectionStroke}
+						/>
+					)}
+				</g>
+			</svg>
 		</div>
 	)
 }

@@ -9,20 +9,20 @@ with a camera, culls off-screen shapes and uses HTML for text.
 - Fixture: `web/src/engine/spike/fixture.json`, page camera `(0, 0, 1)`.
 - Viewport: `1700 x 900`.
 - Comparison crop: `(60, 60, 700, 450)` of the reference app and the engine.
-- `mean abs error`: **12.23 / 255**
-- pixels over 16 delta: **10.73%**
-- pixels over 32 delta: **9.66%**
+- `mean abs error`: **5.81 / 255**
+- pixels over 16 delta: **7.76%**
+- pixels over 32 delta: **4.40%**
 
-The previous SVG-only spike measured 22.19% over 16 delta. The remaining gap is
-mostly typography weight/scale, arrow label placement, grid density and the
-absent app chrome.
+The first store-driven pass measured 12.23 / 10.73% / 9.66%; label wrapping,
+reference fills, rounded corners and the grid phase moved it down. The remaining
+gap is mostly typography, arrow labels and the absent app chrome.
 
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.
 
 `pnpm test:render` re-captures the fixture and compares the committed reference
-crop. It currently gates at mean < 14, over-16 < 13% and over-32 < 11%; this is
-a regression gate, not the strict parity gate from `PARITY_SPEC.md`.
+crop. It currently gates at mean < 8, over-16 < 9% and over-32 < 6%; this is a
+regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 
 ## Implemented
 
@@ -54,4 +54,7 @@ This is a static-renderer checkpoint, not a visual parity pass.
 It loads the server snapshot, applies remote updates, and shows the real canvas
 including uploaded media. Evidence: `parity/spikes/engine-app.png`.
 
-It has no toolbar, selection, tools or editing yet; the camera is fixed at 1:1.
+It has no toolbar, tools or editing yet. Selection, marquee, shape drag, undo,
+hand pan and zoom are wired; the camera starts at 1:1.
+
+Evidence: `parity/spikes/engine-select.png`.

@@ -21,3 +21,7 @@
 	font-kerning: normal;
 	text-rendering: optimizeLegibility;
 }
+
+.engine-selection {
+	pointer-events: none;
+}
