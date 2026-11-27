@@ -322,6 +322,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 							['E / K', 'Eraser / laser'],
 							['Shift+L', 'Toggle tool lock'],
 							['Space', 'Hold to pan'],
+							['Right/middle drag', 'Pan'],
 							['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'],
 							['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
 							['Ctrl+M', 'Mark selection'],

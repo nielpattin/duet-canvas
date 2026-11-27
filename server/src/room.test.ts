@@ -49,8 +49,8 @@ test('room snapshots, broadcasts, deletes and survives a disconnect', async () =
 		assert.equal(room.getNumActiveSessions(), 2)
 		const added = page('page:room-added', 'Room added')
 		a.socket.send(JSON.stringify({ type: 'push', puts: [added], deletes: [] }))
-		await waitFor(() => a.messages.some((m) => m.type === 'update' && m.puts.some((r) => r.id === added.id)))
 		await waitFor(() => b.messages.some((m) => m.type === 'update' && m.puts.some((r) => r.id === added.id)))
+		assert.ok(!a.messages.some((m) => m.type === 'update' && m.puts.some((r) => r.id === added.id)), 'the sender should not receive its own update')
 		assert.equal(storage.transaction((txn) => txn.get(added.id)).result?.id, added.id)
 
 		const external = page('page:room-external', 'Room external')
@@ -59,6 +59,7 @@ test('room snapshots, broadcasts, deletes and survives a disconnect', async () =
 
 		b.socket.send(JSON.stringify({ type: 'push', puts: [], deletes: [added.id] }))
 		await waitFor(() => a.messages.some((m) => m.type === 'update' && m.deletes.includes(added.id)))
+		assert.ok(!b.messages.some((m) => m.type === 'update' && m.deletes.includes(added.id)), 'the sender should not receive its own delete')
 		assert.equal(storage.transaction((txn) => txn.get(added.id)).result, undefined)
 
 		b.socket.send('{not json')
@@ -68,7 +69,8 @@ test('room snapshots, broadcasts, deletes and survives a disconnect', async () =
 		await waitFor(() => room.getNumActiveSessions() === 1)
 		const afterClose = page('page:room-after-close', 'After close')
 		a.socket.send(JSON.stringify({ type: 'push', puts: [afterClose], deletes: [] }))
-		await waitFor(() => a.messages.some((m) => m.type === 'update' && m.puts.some((r) => r.id === afterClose.id)))
+		await waitFor(() => storage.transaction((txn) => txn.get(afterClose.id)).result?.id === afterClose.id)
+		assert.ok(!a.messages.some((m) => m.type === 'update' && m.puts.some((r) => r.id === afterClose.id)), 'a lone sender should not receive an echo either')
 		assert.equal(storage.transaction((txn) => txn.get(afterClose.id)).result?.id, afterClose.id)
 	} finally {
 		a.socket.close()

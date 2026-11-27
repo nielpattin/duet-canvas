@@ -42,7 +42,7 @@ export class CanvasRoom {
 			schema.migrateStorage(txn)
 		})
 		this.lastBroadcastClock = storage.getClock()
-		this.unsubscribe = storage.onChange(() => this.flush())
+		this.unsubscribe = storage.onChange(({ id }) => this.flush(id))
 	}
 
 	getNumActiveSessions(): number {
@@ -105,7 +105,7 @@ export class CanvasRoom {
 		}
 	}
 
-	private flush() {
+	private flush(originId?: string) {
 		const clock = this.storage.getClock()
 		if (clock === this.lastBroadcastClock) return
 		if (this.sessions.size === 0) {
@@ -129,7 +129,12 @@ export class CanvasRoom {
 			wipeAll: changes.wipeAll,
 		}
 		this.lastBroadcastClock = clock
-		for (const session of this.sessions.values()) this.send(session, message)
+		for (const session of this.sessions.values()) {
+			// The sender already has this state locally. Echoing intermediate
+			// pointer-move writes back to it makes a drag visibly jump backwards.
+			if (originId && session.id === originId) continue
+			this.send(session, message)
+		}
 	}
 
 	private send(session: Session, message: ServerMessage) {

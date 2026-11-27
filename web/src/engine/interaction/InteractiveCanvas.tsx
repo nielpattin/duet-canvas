@@ -20,10 +20,10 @@ import { getIndexAbove } from '@tldraw/utils'
 import { createDrawShape, createFrameShape, createGeoShape, createLineShape, createNoteShape, createTextShape, toolStyle, updateFreehand, updateLine } from './tools.ts'
 import { nextIndexAfter } from '../model/indexing.ts'
 import { sceneContext } from '../render/scene.ts'
-import { arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
+import { arrowBendAnchor, arrowGeometry, shapeBounds } from '../render/shapeUtils.tsx'
 
 type Drag =
-	| { mode: 'pan'; startX: number; startY: number; camera: Camera }
+	| { mode: 'pan'; startX: number; startY: number; camera: Camera; right?: boolean }
 	| { mode: 'marquee'; start: Point; additive: boolean }
 	| {
 			mode: 'move'
@@ -62,11 +62,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 	const drag = useRef<Drag | null>(null)
 	const [marquee, setMarquee] = useState<Box | null>(null)
 	const [editingId, setEditingId] = useState<string | null>(null)
-	const [contextMenu, setContextMenu] = useState<{ x: number; y: number; shapeId: string | null } | null>(null)
+	const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
 	const [laser, setLaser] = useState<Point[] | null>(null)
 	const [arrowPreview, setArrowPreview] = useState<{ start: Point; end: Point } | null>(null)
 	const clipboard = useRef<TLShape[]>([])
 	const spaceTool = useRef<string | null>(null)
+	const rightDragMoved = useRef(false)
 	const camera = useValue(editor.camera)
 	const pageId = useValue(editor.currentPageId)
 	const tool = useValue(editor.currentToolId)
@@ -98,17 +99,19 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		return 'default'
 	}
 
+	const cursorForTool = (id: string) => (id === 'hand' ? 'grab' : id === 'select' ? 'default' : 'crosshair')
+
 	const updateHoverCursor = (event: { clientX: number; clientY: number }) => {
 		if (drag.current || tool !== 'select') return
 		const point = pagePoint(event)
 		const ids = editor.selection.selectedIds.get()
+		const selectedArrow = ids.length === 1 ? scene.byId.get(ids[0]!) : undefined
 		const box = selectionBounds(scene, ids)
-		const handle = box ? getSelectionHandle(box, point, camera.z) : null
+		const handle = !selectedArrow && box ? getSelectionHandle(box, point, camera.z) : null
 		if (handle) {
 			setCursor(cursorForHandle(handle))
 			return
 		}
-		const selectedArrow = ids.length === 1 ? scene.byId.get(ids[0]!) : undefined
 		if (selectedArrow?.type === 'arrow') {
 			const geometry = arrowGeometry(selectedArrow, sceneContext(scene))
 			const tolerance = 10 / camera.z
@@ -121,9 +124,50 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				setCursor('grab')
 				return
 			}
+			setCursor(hitTest(scene, point, 8 / camera.z)?.id === selectedArrow.id ? 'move' : 'default')
+			return
 		}
 		const inside = box && point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h
 		setCursor(inside ? 'move' : 'default')
+	}
+
+	const moveTargets = (ids: string[], sourceScene: ReturnType<typeof buildScene>): string[] => {
+		const frameIds = new Set(ids.filter((id) => sourceScene.byId.get(id)?.type === 'frame'))
+		if (frameIds.size === 0) return ids
+		const targets = new Set(ids)
+		const ancestorIn = (shape: TLShape, set: Set<string>) => {
+			let parent = sourceScene.byId.get(shape.parentId)
+			for (let depth = 0; parent && depth < 50; depth++) {
+				if (set.has(parent.id)) return true
+				parent = sourceScene.byId.get(parent.parentId)
+			}
+			return false
+		}
+		for (const id of [...targets]) {
+			const shape = sourceScene.byId.get(id)
+			if (shape && ancestorIn(shape, frameIds)) targets.delete(id)
+		}
+		const ctx = sceneContext(sourceScene)
+		for (const frameId of frameIds) {
+			const frame = sourceScene.byId.get(frameId)
+			if (!frame) continue
+			const frameBox = shapeBounds(frame, ctx)
+			if (frameBox.w <= 0 || frameBox.h <= 0) continue
+			for (const shape of sourceScene.ordered) {
+				if (targets.has(shape.id) || shape.id === frameId) continue
+				if (ancestorIn(shape, targets)) continue
+				const bounds = shapeBounds(shape, ctx)
+				if (
+					bounds.x >= frameBox.x &&
+					bounds.y >= frameBox.y &&
+					bounds.x + bounds.w <= frameBox.x + frameBox.w &&
+					bounds.y + bounds.h <= frameBox.y + frameBox.h
+				) {
+					targets.add(shape.id)
+				}
+			}
+		}
+		return [...targets]
 	}
 
 	const onDoubleClick = (event: React.MouseEvent) => {
@@ -320,6 +364,14 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onPointerDown = (event: React.PointerEvent) => {
 		setContextMenu(null)
+		if (event.button === 2) {
+			event.preventDefault()
+			rightDragMoved.current = false
+			drag.current = { mode: 'pan', startX: event.clientX, startY: event.clientY, camera, right: true }
+			editor.setCursor('grabbing')
+			capture(event)
+			return
+		}
 		if (event.button !== 0 && event.button !== 1) return
 		event.preventDefault()
 		if (event.button === 1 || tool === 'hand') {
@@ -401,7 +453,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			}
 		}
 		const box = selectionBounds(scene, selectedIds)
-		const handle = box ? getSelectionHandle(box, point, camera.z) : null
+		const handle = selectedArrow?.type === 'arrow' ? null : box ? getSelectionHandle(box, point, camera.z) : null
 		if (box && handle) {
 			const ctx = sceneContext(scene)
 			const before = new Map<string, TLShape>()
@@ -436,20 +488,21 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 					: [...current, hit.id]
 				: [hit.id]
 			editor.selection.select(next)
+			const ids = moveTargets(next, scene)
 			const originals = new Map<string, TLShape>()
-			for (const id of next) {
+			for (const id of ids) {
 				const shape = scene.byId.get(id)
 				if (shape) originals.set(id, shape)
 			}
 			if (next.includes(hit.id)) {
 				const ctx = sceneContext(scene)
-				const startBox = selectionBounds(scene, next) ?? { x: point.x, y: point.y, w: 0, h: 0 }
+				const startBox = selectionBounds(scene, ids) ?? { x: point.x, y: point.y, w: 0, h: 0 }
 				const others: Box[] = []
 				for (const shape of scene.ordered) {
-					if (next.includes(shape.id)) continue
+					if (ids.includes(shape.id)) continue
 					others.push(shapeBounds(shape, ctx))
 				}
-				drag.current = { mode: 'move', start: point, ids: next, originals, before: new Map(originals), startBox, others, moved: false }
+				drag.current = { mode: 'move', start: point, ids, originals, before: new Map(originals), startBox, others, moved: false }
 				capture(event)
 			}
 			return
@@ -467,6 +520,10 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current.mode === 'pan') {
+			if (current.right && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 3) {
+				rightDragMoved.current = true
+				setContextMenu(null)
+			}
 			editor.camera.set(
 				panByViewport(current.camera, {
 					x: event.clientX - current.startX,
@@ -587,12 +644,14 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const currentScene = buildScene(editor.store.allRecords(), pageId)
 			const shape = editor.store.get(current.shape.id) as TLShape | undefined
 			if (!shape) return
-			const geometry = arrowGeometry(shape, sceneContext(currentScene))
-			const dx = geometry.end.x - geometry.start.x
-			const dy = geometry.end.y - geometry.start.y
+			const ctx = sceneContext(currentScene)
+			const anchor = arrowBendAnchor(shape, ctx)
+			const dx = anchor.end.x - anchor.start.x
+			const dy = anchor.end.y - anchor.start.y
 			const length = Math.hypot(dx, dy) || 1
-			const middle = { x: (geometry.start.x + geometry.end.x) / 2, y: (geometry.start.y + geometry.end.y) / 2 }
-			const bend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
+			const middle = { x: (anchor.start.x + anchor.end.x) / 2, y: (anchor.start.y + anchor.end.y) / 2 }
+			const rawBend = (point.x - middle.x) * (-dy / length) + (point.y - middle.y) * (dx / length)
+			const bend = Math.max(-length / 2, Math.min(length / 2, rawBend))
 			editor.store.put([{ ...shape, x: 0, y: 0, props: { ...(shape.props as object), bend } } as TLShape])
 			return
 		}
@@ -697,7 +756,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		if (current?.mode === 'pan') {
-			editor.setCursor(tool === 'hand' ? 'grab' : 'default')
+			editor.setCursor(cursorForTool(tool))
 			release(event)
 			return
 		}
@@ -734,9 +793,11 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 
 	const onContextMenu = (event: React.MouseEvent) => {
 		event.preventDefault()
+		if (rightDragMoved.current) return
 		const hit = hitTest(scene, pagePoint(event), 8 / camera.z)
+		if (!hit) return
 		if (hit && !editor.selection.selectedIds.get().includes(hit.id)) editor.selection.select([hit.id])
-		setContextMenu({ x: event.clientX, y: event.clientY, shapeId: hit?.id ?? null })
+		setContextMenu({ x: event.clientX, y: event.clientY })
 		setEditingId(null)
 	}
 
@@ -955,17 +1016,14 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 						font: '13px IBM Plex Sans, sans-serif',
 					}}
 				>
-					{(contextMenu.shapeId
-						? [
-							['Duplicate', () => duplicate()],
-							['Copy', () => copy()],
-							['Cut', () => { copy(); deleteSelection() }],
-							...(selected().some((shape) => shape.type === 'image') ? [['Convert to media card', () => convertImageToMediaCard()] as [string, () => void]] : []),
-							['Mark selection', () => markSelection()],
-							['Delete', () => deleteSelection()],
-						]
-						: [['Paste', () => paste()]]
-					).map(([label, action]) => (
+					{[
+						['Duplicate', () => duplicate()],
+						['Copy', () => copy()],
+						['Cut', () => { copy(); deleteSelection() }],
+						...(selected().some((shape) => shape.type === 'image') ? [['Convert to media card', () => convertImageToMediaCard()] as [string, () => void]] : []),
+						['Mark selection', () => markSelection()],
+						['Delete', () => deleteSelection()],
+					].map(([label, action]) => (
 						<button
 							key={label as string}
 							onClick={() => { (action as () => void)(); setContextMenu(null) }}

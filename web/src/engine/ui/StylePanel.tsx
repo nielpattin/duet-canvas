@@ -102,16 +102,16 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 		/>
 	)
 	const dashIcon = (value: string) => (
-		<span
-			aria-hidden
-			style={{
-				width: 20,
-				height: 20,
-				border: value === 'draw' ? `3px solid ${ink}` : `2px ${value === 'dashed' ? 'dashed' : value === 'dotted' ? 'dotted' : 'solid'} ${ink}`,
-				borderRadius: '50%',
-				boxSizing: 'border-box',
-			}}
-		/>
+		<svg width="20" height="14" viewBox="0 0 20 14" aria-hidden style={{ display: 'block', overflow: 'visible' }}>
+			<path
+				d={value === 'draw' ? 'M1 8 C4 3 6 12 9 7 S15 3 19 7' : 'M1 7 L19 7'}
+				fill="none"
+				stroke={ink}
+				strokeWidth={value === 'draw' ? 2.5 : 2}
+				strokeDasharray={value === 'dashed' ? '5 4' : value === 'dotted' ? '1 4' : undefined}
+				strokeLinecap="round"
+			/>
+		</svg>
 	)
 	return (
 		<div
@@ -199,7 +199,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 				)}
 				{has('size') && (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 36px)', padding: '0 1px' }}>
-						{['s', 'm', 'l'].map((value) =>
+						{['s', 'm', 'l', 'xl'].map((value) =>
 							square(
 								value,
 								<span style={{ font: '600 13px IBM Plex Sans, sans-serif', textTransform: 'uppercase' }}>{value}</span>,
@@ -208,7 +208,6 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
 								{ 'data-style': 'size', 'data-value': value, 'aria-label': `Size ${value}` }
 							)
 						)}
-						<span aria-hidden style={{ width: 36, height: 36, display: 'grid', placeItems: 'center', font: '600 12px IBM Plex Sans, sans-serif' }}>XL</span>
 					</div>
 				)}
 			</div>

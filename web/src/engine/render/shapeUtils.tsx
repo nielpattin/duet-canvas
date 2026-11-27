@@ -46,10 +46,41 @@ const NOTE_FILL: Record<string, string> = {
 	white: '#ffffff',
 }
 
-const GEO_SIZE = { s: 18, m: 22, l: 26 } as const
-const GEO_STROKE = { s: 2, m: 3.5, l: 5 } as const
-const GEO_LINE = { s: 24, m: 30, l: 36 } as const
-const TEXT_SIZE = { s: 16, m: 18, l: 22 } as const
+const GEO_SIZE = { s: 18, m: 22, l: 26, xl: 30 } as const
+const GEO_STROKE = { s: 2, m: 3.5, l: 5, xl: 7 } as const
+const GEO_LINE = { s: 24, m: 30, l: 36, xl: 42 } as const
+const TEXT_SIZE = { s: 16, m: 18, l: 22, xl: 26 } as const
+const NOTE_FONT_SIZE = { s: 18, m: 22, l: 26, xl: 30 } as const
+const NOTE_LINE_HEIGHT = { s: 24, m: 30, l: 36, xl: 42 } as const
+const DRAW_STROKE = { s: 2, m: 3, l: 4, xl: 5 } as const
+const LINE_STROKE = { s: 1.5, m: 2, l: 3.5, xl: 6 } as const
+const HIGHLIGHT_STROKE = { s: 14, m: 18, l: 22, xl: 26 } as const
+const SKETCH_FILTER = 'url(#engine-sketch)'
+
+function dashArrayFor(value: unknown): string | undefined {
+	if (value === 'dashed') return '6 6'
+	if (value === 'dotted') return '2 4'
+	return undefined
+}
+
+function sketchFilterFor(value: unknown): string | undefined {
+	return value === 'draw' ? SKETCH_FILTER : undefined
+}
+
+function sketchRegion(points: Point[]): Box {
+	const pad = 24
+	const xs = points.map((point) => point.x)
+	const ys = points.map((point) => point.y)
+	const minX = Math.min(...xs)
+	const minY = Math.min(...ys)
+	return {
+		x: minX - pad,
+		y: minY - pad,
+		w: Math.max(1, Math.max(...xs) - minX + pad * 2),
+		h: Math.max(1, Math.max(...ys) - minY + pad * 2),
+	}
+}
+
 const SOLID_FILL: Record<string, string> = {
 	black: '#f1f3f5',
 	grey: '#f1f3f5',
@@ -89,8 +120,6 @@ function strokeColor(ctx: RenderContext, name: string): string {
 function noteFillColor(ctx: RenderContext, name: string): string {
 	return (ctx.theme === 'dark' ? DARK_NOTE_FILL[name] : NOTE_FILL[name]) ?? (ctx.theme === 'dark' ? '#3d3d3d' : '#fed49a')
 }
-const NOTE_FONT = 22
-const NOTE_LINE = 30
 const NOTE_SIZE = 200
 
 export function textOf(node: unknown): string {
@@ -215,7 +244,7 @@ class GeoUtil extends ShapeUtil {
 					: fillMode === 'solid'
 						? (SOLID_FILL[colorName] ?? '#ffffff')
 						: SEMI_FILL
-		const common = { fill, stroke: color, strokeWidth: GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? 'm'] ?? 3.5, strokeDasharray: props.dash === 'dashed' ? '6 6' : props.dash === 'dotted' ? '2 4' : undefined }
+		const common = { fill, stroke: color, strokeWidth: GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? 'm'] ?? 3.5, strokeDasharray: dashArrayFor(props.dash) }
 		const geo = String(props.geo ?? 'rectangle')
 		let geometry: ReactNode
 		const points = (list: Array<[number, number]>) => list.map(([x, y]) => `${x * w},${y * h}`).join(' ')
@@ -253,7 +282,7 @@ class GeoUtil extends ShapeUtil {
 			geometry = <polygon points={points(right)} transform={transform} {...common} />
 		} else geometry = <rect width={w} height={h} rx={7} ry={7} {...common} />
 		return (
-			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`}>
+			<g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`} filter={sketchFilterFor(props.dash)}>
 				{geometry}
 			</g>
 		)
@@ -330,8 +359,8 @@ class NoteUtil extends ShapeUtil {
 			textAlign: 'center',
 			fontFamily: "'Shantell Sans Informal', cursive",
 			fontWeight: 400,
-			fontSize: NOTE_FONT,
-			lineHeight: `${NOTE_LINE}px`,
+			fontSize: NOTE_FONT_SIZE[(props.size as keyof typeof NOTE_FONT_SIZE) ?? 'm'] ?? NOTE_FONT_SIZE.m,
+			lineHeight: `${NOTE_LINE_HEIGHT[(props.size as keyof typeof NOTE_LINE_HEIGHT) ?? 'm'] ?? NOTE_LINE_HEIGHT.m}px`,
 			color: inkColor(ctx, String(props.labelColor ?? 'black')),
 			whiteSpace: 'pre-wrap',
 			overflowWrap: 'break-word',
@@ -494,9 +523,10 @@ class DrawUtil extends ShapeUtil {
 		if (points.length < 2) return null
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
 		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
+		const width = DRAW_STROKE[(props.size as keyof typeof DRAW_STROKE) ?? 'm'] ?? DRAW_STROKE.m
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
-				<path d={d} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+				<path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
 			</g>
 		)
 	}
@@ -589,10 +619,20 @@ class LineUtil extends ShapeUtil {
 		if (points.length < 2) return null
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
 		const color = strokeColor(ctx, String(props.color ?? 'black'))
-		const width = props.size === 's' ? 1.5 : props.size === 'l' ? 3.5 : 2
+		const width = LINE_STROKE[(props.size as keyof typeof LINE_STROKE) ?? 'm'] ?? LINE_STROKE.m
+		const sketch = sketchFilterFor(props.dash)
+		const region = sketchRegion(points)
+		const path = <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArrayFor(props.dash)} />
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
-				<path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+				{sketch ? (
+					<g filter={sketch}>
+						{/* A transparent box gives a horizontal or vertical stroke a
+						    non-zero filter region; otherwise objectBoundingBox hides it. */}
+						<rect x={region.x} y={region.y} width={region.w} height={region.h} fill="transparent" />
+						{path}
+					</g>
+				) : path}
 			</g>
 		)
 	}
@@ -632,9 +672,10 @@ class HighlightUtil extends ShapeUtil {
 		if (points.length < 2) return null
 		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
 		const color = ctx.theme === 'dark' ? '#f5d90a' : (COLORS[String(props.color ?? 'yellow')] ?? COLORS.yellow)
+		const width = HIGHLIGHT_STROKE[(props.size as keyof typeof HIGHLIGHT_STROKE) ?? 'm'] ?? HIGHLIGHT_STROKE.m
 		return (
 			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
-				<path d={d} fill="none" stroke={color} strokeWidth={18} strokeLinecap="round" strokeLinejoin="round" opacity={0.35} />
+				<path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={0.35} />
 			</g>
 		)
 	}
@@ -868,7 +909,7 @@ function boundIntersection(shape: TLShape, circle: { x: number; y: number; r: nu
 	return points[0] ?? null
 }
 
-export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry {
+function arrowAnchors(shape: TLShape, ctx: RenderContext) {
 	const props = propsOf(shape)
 	const startBinding = bindingFor(shape, 'start', ctx)
 	const endBinding = bindingFor(shape, 'end', ctx)
@@ -877,16 +918,36 @@ export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry
 	const startRaw = props.start as Point | undefined
 	const endRaw = props.end as Point | undefined
 	const abs = absolutePosition(shape, ctx.byId)
-	const sourceCenter = source ? centerOf(source, ctx) : { x: abs.x + (startRaw?.x ?? 0), y: abs.y + (startRaw?.y ?? 0) }
-	const targetCenter = target ? centerOf(target, ctx) : { x: abs.x + (endRaw?.x ?? 0), y: abs.y + (endRaw?.y ?? 0) }
+	return {
+		startBinding,
+		endBinding,
+		source,
+		target,
+		sourceCenter: source ? centerOf(source, ctx) : { x: abs.x + (startRaw?.x ?? 0), y: abs.y + (startRaw?.y ?? 0) },
+		targetCenter: target ? centerOf(target, ctx) : { x: abs.x + (endRaw?.x ?? 0), y: abs.y + (endRaw?.y ?? 0) },
+	}
+}
+
+/** The chord that arrow bend values are measured against. */
+export function arrowBendAnchor(shape: TLShape, ctx: RenderContext): { start: Point; end: Point } {
+	const { sourceCenter, targetCenter } = arrowAnchors(shape, ctx)
+	return { start: sourceCenter, end: targetCenter }
+}
+
+export function arrowGeometry(shape: TLShape, ctx: RenderContext): ArrowGeometry {
+	const props = propsOf(shape)
+	const { startBinding, endBinding, source, target, sourceCenter, targetCenter } = arrowAnchors(shape, ctx)
 	const kind = String(props.kind ?? 'arc')
-	const bend = Number(props.bend ?? 0)
+	const rawBend = Number(props.bend ?? 0)
 	const headStart = String(props.arrowheadStart ?? 'none')
 	const headEnd = String(props.arrowheadEnd ?? 'arrow')
-	if (kind === 'arc' && Math.abs(bend) > 0.01) {
+	if (kind === 'arc' && Math.abs(rawBend) > 0.01) {
 		const dx = targetCenter.x - sourceCenter.x
 		const dy = targetCenter.y - sourceCenter.y
 		const length = Math.hypot(dx, dy) || 1
+		// Keep the bend below a semicircle. Larger values turn the measured arc
+		// into an almost complete circle and make the midpoint handle unusable.
+		const bend = Math.max(-length / 2, Math.min(length / 2, rawBend))
 		const middle = {
 			x: (sourceCenter.x + targetCenter.x) / 2 - (dy / length) * bend,
 			y: (sourceCenter.y + targetCenter.y) / 2 + (dx / length) * bend,
@@ -954,6 +1015,7 @@ function roundedPolyline(points: Point[], radius: number): string {
 function arrowStrokeWidth(props: Props): number {
 	if (props.size === 's') return 2.5
 	if (props.size === 'l') return 5
+	if (props.size === 'xl') return 7
 	return 3.5
 }
 
@@ -1040,12 +1102,20 @@ class ArrowUtil extends ShapeUtil {
 				: `M ${geometry.start.x} ${geometry.start.y} L ${geometry.end.x} ${geometry.end.y}`
 		const color = strokeColor(ctx, String(props.color ?? 'black'))
 		const strokeWidth = arrowStrokeWidth(props)
-		const dashArray = props.dash === 'dashed' ? '6 6' : undefined
+		const dashArray = dashArrayFor(props.dash)
+		const sketch = sketchFilterFor(props.dash)
+		const region = sketchRegion(geometry.points.length > 1 ? geometry.points : [geometry.start, geometry.end])
 		const startFrom = geometry.control ?? geometry.points[1] ?? geometry.end
 		const endFrom = geometry.control ?? geometry.points[geometry.points.length - 2] ?? geometry.start
+		const pathElement = <path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArray} />
 		return (
 			<g key={shape.id} data-shape-id={shape.id}>
-				<path d={path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashArray} />
+				{sketch ? (
+					<g filter={sketch}>
+						<rect x={region.x} y={region.y} width={region.w} height={region.h} fill="transparent" />
+						{pathElement}
+					</g>
+				) : pathElement}
 				{arrowheadElement(String(props.arrowheadStart ?? 'none'), geometry.start, startFrom, color, strokeWidth)}
 				{arrowheadElement(String(props.arrowheadEnd ?? 'arrow'), geometry.end, endFrom, color, strokeWidth)}
 			</g>

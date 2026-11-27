@@ -64,11 +64,14 @@ export function EngineCanvas({
 		return boxIntersects(expandBox(shapeBounds(shape, ctx), margin), view)
 	})
 
+	const singleSelected = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
+	const singleArrow = singleSelected?.type === 'arrow' ? singleSelected : undefined
 	let selectionBox: Box | null = null
 	let selectedRotation: number | null = null
 	for (const shape of scene.ordered) {
 		if (!selectedIds.includes(shape.id)) continue
 		if (selectedIds.length === 1) selectedRotation = shape.rotation
+		if (singleArrow) continue
 		const bounds = shapeBounds(shape, ctx)
 		selectionBox = selectionBox ? uniteBoxes(selectionBox, bounds) : bounds
 	}
@@ -110,7 +113,7 @@ export function EngineCanvas({
 		const bounds = shapeBounds(shape, ctx)
 		return { id: shape.id, x: (bounds.x + bounds.w - camera.x) * camera.z - 26 * camera.z, y: (bounds.y - camera.y) * camera.z + 6 * camera.z }
 	})
-	const selectedArrow = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined
+	const selectedArrow = singleArrow
 	const arrow = selectedArrow?.type === 'arrow' ? arrowGeometry(selectedArrow, ctx) : null
 	const arrowMiddle = arrow
 		? arrow.points.length > 2
@@ -154,6 +157,12 @@ export function EngineCanvas({
 				))}
 			</svg>
 			<svg className="engine-svg" width={width} height={height}>
+				<defs>
+					<filter id="engine-sketch" x="-10%" y="-10%" width="120%" height="120%">
+						<feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" result="noise" />
+						<feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+					</filter>
+				</defs>
 				<g transform={svgTransform}>
 					{visible.map((shape) => {
 						const util = getShapeUtil(shape)
