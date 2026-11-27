@@ -76,8 +76,8 @@
     <path class="draw a bar2" d="M252 310H308" pathLength="1"/>
 
     <text stroke="none" opacity=".72" x="80" y="150" text-anchor="middle" font-size="12">Browser</text>
-    <text stroke="none" opacity=".5" x="80" y="165" text-anchor="middle">tldraw</text>
-    <text stroke="none" opacity=".72" x="280" y="150" text-anchor="middle" font-size="12">TLSocketRoom</text>
+    <text stroke="none" opacity=".5" x="80" y="165" text-anchor="middle">engine</text>
+    <text stroke="none" opacity=".72" x="280" y="150" text-anchor="middle" font-size="12">CanvasRoom</text>
     <text stroke="none" opacity=".5" x="280" y="165" text-anchor="middle">sync room</text>
     <text stroke="none" opacity=".5" x="280" y="216" text-anchor="middle" font-size="10">ui-context.json</text>
     <text stroke="none" opacity=".72" x="280" y="246" text-anchor="middle" font-size="12">SQLite</text>

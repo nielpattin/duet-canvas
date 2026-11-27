@@ -1,6 +1,6 @@
 /* Agent chat panel. The agent's violet matches its blocks on the canvas (#6d4aff).
    Colours are variables on .chat so the model/history popovers (children in the DOM) inherit them, and the
-   dark set follows tldraw's own theme (see theme.ts). */
+   dark set follows the engine theme bridge (see theme.ts). */
 .chat {
 	--accent: #6d4aff;
 	--on-accent: #fff;
@@ -160,10 +160,10 @@
 .chat-usage-bar[data-level='mid'] i { background: var(--warn); }
 .chat-usage-bar[data-level='high'] i { background: var(--danger); }
 
-/* Toggle sits in tldraw's top-right panel next to the item counter, so it follows tldraw's own theme variables. */
+/* Toggle sits next to the item counter and follows the engine panel variables. */
 .chat-toggle {
-	padding: 8px 12px; border-radius: 10px; background: var(--tl-color-panel, #fff); border: 2px solid var(--tl-color-low-border, #d6d6d6);
-	color: var(--tl-color-text, #444); font: 600 13px system-ui, sans-serif; cursor: pointer;
+	padding: 8px 12px; border-radius: 10px; background: var(--dc-color-panel, #fff); border: 2px solid var(--dc-color-low-border, #d6d6d6);
+	color: var(--dc-color-text, #444); font: 600 13px system-ui, sans-serif; cursor: pointer;
 }
 .chat-toggle[aria-pressed='true'] { border-color: #6d4aff; }
 
