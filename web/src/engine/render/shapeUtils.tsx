@@ -1,14 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { b64Vecs, type TLBinding, type TLShape } from '@tldraw/tlschema'
+import { b64Vecs, type TLAsset, type TLBinding, type TLShape } from '@tldraw/tlschema'
 import { arrowheadPath, terminalPoint } from '../geometry/arrow.ts'
 import type { Box, Point } from '../model/geometry.ts'
 import { CAPTION_H } from '../model/mediaCard.ts'
+import { RichText } from './RichText.tsx'
 
 type Props = Record<string, unknown>
 
 export interface RenderContext {
 	byId: Map<string, TLShape>
 	bindings: TLBinding[]
+	assets: Map<string, TLAsset>
 }
 
 export const COLORS: Record<string, string> = {
@@ -62,11 +64,12 @@ const NOTE_SIZE = 200
 
 export function textOf(node: unknown): string {
 	if (!node || typeof node !== 'object') return ''
-	if ('text' in node && typeof node.text === 'string') return node.text
-	if ('content' in node && Array.isArray(node.content)) {
-		return node.content.map((child) => textOf(child)).join('')
-	}
-	return ''
+	const rich = node as { type?: string; text?: string; content?: unknown[] }
+	if (rich.text !== undefined) return rich.text
+	const inner = Array.isArray(rich.content) ? rich.content.map((child) => textOf(child)).join('') : ''
+	if (rich.type === 'paragraph' || rich.type === 'heading' || rich.type === 'listItem' || rich.type === 'blockquote') return `${inner}\n`
+	if (rich.type === 'hardBreak') return '\n'
+	return inner
 }
 
 export function absolutePosition(shape: TLShape, byId: Map<string, TLShape>): { x: number; y: number; rotation: number } {
@@ -193,7 +196,7 @@ class GeoUtil extends ShapeUtil {
 		}
 		return (
 			<div key={`${shape.id}:label`} style={style}>
-				{text}
+				<RichText value={props.richText} />
 			</div>
 		)
 	}
@@ -239,7 +242,7 @@ class NoteUtil extends ShapeUtil {
 		}
 		return (
 			<div key={shape.id} style={style}>
-				{textOf(props.richText)}
+				<RichText value={props.richText} />
 			</div>
 		)
 	}
@@ -280,7 +283,7 @@ class TextUtil extends ShapeUtil {
 		}
 		return (
 			<div key={shape.id} style={style}>
-				{textOf(props.richText)}
+				<RichText value={props.richText} />
 			</div>
 		)
 	}
@@ -387,6 +390,258 @@ class DrawUtil extends ShapeUtil {
 			</g>
 		)
 	}
+}
+
+
+class FrameUtil extends ShapeUtil {
+	readonly type = 'frame'
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return { x: abs.x, y: abs.y, w: Number(props.w ?? 0), h: Number(props.h ?? 0) }
+	}
+
+	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		const w = Number(props.w ?? 0)
+		const h = Number(props.h ?? 0)
+		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
+		return (
+			<g key={shape.id} transform={`translate(${abs.x} ${abs.y})`}>
+				<rect width={w} height={h} rx={4} ry={4} fill="none" stroke={color} strokeWidth={1.5} />
+			</g>
+		)
+	}
+
+	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return (
+			<div
+				key={`${shape.id}:name`}
+				style={{
+					position: 'absolute',
+					left: abs.x,
+					top: abs.y - 24,
+					fontFamily: "'IBM Plex Sans', sans-serif",
+					fontSize: 12,
+					lineHeight: '18px',
+					color: COLORS[String(props.color ?? 'black')] ?? COLORS.black,
+					whiteSpace: 'nowrap',
+					pointerEvents: 'none',
+				}}
+			>
+				{String(props.name ?? 'Frame')}
+			</div>
+		)
+	}
+}
+
+class LineUtil extends ShapeUtil {
+	readonly type = 'line'
+
+	private points(shape: TLShape): Point[] {
+		const props = propsOf(shape)
+		const record = (props.points ?? {}) as Record<string, { x: number; y: number; index: string }>
+		return Object.values(record)
+			.sort((a, b) => (a.index < b.index ? -1 : 1))
+			.map((point) => ({ x: point.x, y: point.y }))
+	}
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const points = this.points(shape)
+		if (points.length === 0) return { x: abs.x, y: abs.y, w: 0, h: 0 }
+		const xs = points.map((point) => point.x)
+		const ys = points.map((point) => point.y)
+		const minX = Math.min(...xs)
+		const minY = Math.min(...ys)
+		return { x: abs.x + minX, y: abs.y + minY, w: Math.max(1, Math.max(...xs) - minX), h: Math.max(1, Math.max(...ys) - minY) }
+	}
+
+	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		const points = this.points(shape)
+		if (points.length < 2) return null
+		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+		const color = COLORS[String(props.color ?? 'black')] ?? COLORS.black
+		const width = props.size === 's' ? 1.5 : props.size === 'l' ? 3.5 : 2
+		return (
+			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
+				<path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+			</g>
+		)
+	}
+}
+
+class HighlightUtil extends ShapeUtil {
+	readonly type = 'highlight'
+
+	private points(shape: TLShape): Point[] {
+		const props = propsOf(shape)
+		const segments = Array.isArray(props.segments) ? (props.segments as Array<{ path?: string; dim?: 2 | 3 }>) : []
+		return segments.flatMap((segment) => {
+			if (!segment.path) return []
+			try {
+				return segment.dim === 2 ? b64Vecs.decodePoints2D(segment.path) : b64Vecs.decodePoints(segment.path)
+			} catch {
+				return []
+			}
+		})
+	}
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const points = this.points(shape)
+		if (points.length === 0) return { x: abs.x, y: abs.y, w: 0, h: 0 }
+		const xs = points.map((point) => point.x)
+		const ys = points.map((point) => point.y)
+		const minX = Math.min(...xs)
+		const minY = Math.min(...ys)
+		return { x: abs.x + minX, y: abs.y + minY, w: Math.max(1, Math.max(...xs) - minX), h: Math.max(1, Math.max(...ys) - minY) }
+	}
+
+	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		const points = this.points(shape)
+		if (points.length < 2) return null
+		const d = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+		const color = COLORS[String(props.color ?? 'yellow')] ?? COLORS.yellow
+		return (
+			<g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
+				<path d={d} fill="none" stroke={color} strokeWidth={18} strokeLinecap="round" strokeLinejoin="round" opacity={0.35} />
+			</g>
+		)
+	}
+}
+
+class ImageUtil extends ShapeUtil {
+	readonly type = 'image'
+
+	private src(shape: TLShape, ctx: RenderContext): string {
+		const props = propsOf(shape)
+		const asset = props.assetId ? ctx.assets.get(String(props.assetId)) : undefined
+		return String((asset?.props as { src?: string } | undefined)?.src ?? props.url ?? '')
+	}
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return { x: abs.x, y: abs.y, w: Number(props.w ?? 0), h: Number(props.h ?? 0) }
+	}
+
+	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		const w = Number(props.w ?? 0)
+		const h = Number(props.h ?? 0)
+		return (
+			<img
+				key={shape.id}
+				src={this.src(shape, ctx)}
+				alt={String(props.altText ?? '')}
+				style={{
+					position: 'absolute',
+					left: abs.x,
+					top: abs.y,
+					width: w,
+					height: h,
+					objectFit: 'cover',
+					transform: `rotate(${abs.rotation}rad)`,
+					transformOrigin: '0 0',
+					pointerEvents: 'none',
+				}}
+			/>
+		)
+	}
+}
+
+class VideoUtil extends ShapeUtil {
+	readonly type = 'video'
+
+	private src(shape: TLShape, ctx: RenderContext): string {
+		const props = propsOf(shape)
+		const asset = props.assetId ? ctx.assets.get(String(props.assetId)) : undefined
+		return String((asset?.props as { src?: string } | undefined)?.src ?? props.url ?? '')
+	}
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return { x: abs.x, y: abs.y, w: Number(props.w ?? 0), h: Number(props.h ?? 0) }
+	}
+
+	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return (
+			<video
+				key={shape.id}
+				src={this.src(shape, ctx)}
+				muted={!props.playing}
+				style={{
+					position: 'absolute',
+					left: abs.x,
+					top: abs.y,
+					width: Number(props.w ?? 0),
+					height: Number(props.h ?? 0),
+					objectFit: 'cover',
+					transform: `rotate(${abs.rotation}rad)`,
+					transformOrigin: '0 0',
+					pointerEvents: 'none',
+				}}
+			/>
+		)
+	}
+}
+
+class ExternalUtil extends ShapeUtil {
+	readonly type: string = 'embed'
+
+	getBounds(shape: TLShape, ctx: RenderContext): Box {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return { x: abs.x, y: abs.y, w: Number(props.w ?? 0), h: Number(props.h ?? 0) }
+	}
+
+	renderSvg(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return (
+			<g key={shape.id} transform={`translate(${abs.x} ${abs.y})`}>
+				<rect width={Number(props.w ?? 0)} height={Number(props.h ?? 0)} rx={6} fill="#f8f9fa" stroke="#dee2e6" />
+			</g>
+		)
+	}
+
+	renderHtml(shape: TLShape, ctx: RenderContext): ReactNode {
+		const abs = absolutePosition(shape, ctx.byId)
+		const props = propsOf(shape)
+		return (
+			<div
+				key={`${shape.id}:url`}
+				style={{
+					position: 'absolute',
+					left: abs.x + 12,
+					top: abs.y + 12,
+					fontFamily: "'IBM Plex Sans', sans-serif",
+					fontSize: 13,
+					color: '#868e96',
+					pointerEvents: 'none',
+				}}
+			>
+				{String(props.url ?? '')}
+			</div>
+		)
+	}
+}
+
+class BookmarkUtil extends ExternalUtil {
+	readonly type = 'bookmark'
 }
 
 const isArrowBinding = (binding: TLBinding) =>
@@ -523,21 +778,13 @@ class ArrowUtil extends ShapeUtil {
 					pointerEvents: 'none',
 				}}
 			>
-				{text.length > 6 ? (
-					<>
-						{text.slice(0, 6)}
-						<wbr />
-						{text.slice(6)}
-					</>
-				) : (
-					text
-				)}
+				<RichText value={props.richText} />
 			</div>
 		)
 	}
 }
 
-const utils: ShapeUtil[] = [new GeoUtil(), new NoteUtil(), new TextUtil(), new MediaCardUtil(), new ArrowUtil(), new DrawUtil()]
+const utils: ShapeUtil[] = [new GeoUtil(), new NoteUtil(), new TextUtil(), new MediaCardUtil(), new ArrowUtil(), new DrawUtil(), new FrameUtil(), new LineUtil(), new HighlightUtil(), new ImageUtil(), new VideoUtil(), new ExternalUtil(), new BookmarkUtil()]
 
 export function getShapeUtil(shape: TLShape): ShapeUtil | undefined {
 	return utils.find((util) => util.type === shape.type)

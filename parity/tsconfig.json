@@ -15,6 +15,8 @@
 		"capture.spec.ts",
 		"playwright.config.ts",
 		"inspect-arrows.ts",
-		"inspect-text.ts"
+		"inspect-text.ts",
+		"engine.spec.ts",
+		"engine.playwright.config.ts"
 	]
 }

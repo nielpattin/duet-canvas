@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { useValue } from '@tldraw/state-react'
-import type { TLShape, TLBinding } from '@tldraw/tlschema'
+import type { TLAsset, TLShape, TLBinding } from '@tldraw/tlschema'
 import type { CanvasEditor } from '../editor.ts'
 import { boxIntersects, expandBox } from '../model/geometry.ts'
 import { getShapeUtil, shapeBounds, type RenderContext } from './shapeUtils.tsx'
@@ -8,6 +8,7 @@ import './engine.css'
 
 const isShape = (record: { typeName: string }): record is TLShape => record.typeName === 'shape'
 const isBinding = (record: { typeName: string }): record is TLBinding => record.typeName === 'binding'
+const isAsset = (record: { typeName: string }): record is TLAsset => record.typeName === 'asset'
 
 function pageOf(shape: TLShape, byId: Map<string, TLShape>): string | null {
 	let parent: string = shape.parentId
@@ -35,6 +36,7 @@ export function EngineCanvas({
 	const shapes = records.filter(isShape)
 	const byId = new Map(shapes.map((shape) => [shape.id, shape]))
 	const bindings = records.filter(isBinding)
+	const assets = new Map(records.filter(isAsset).map((asset) => [asset.id, asset]))
 	const pageShapes = shapes.filter((shape) => pageOf(shape, byId) === pageId)
 	const children = new Map<string, TLShape[]>()
 	for (const shape of pageShapes) {
@@ -51,7 +53,7 @@ export function EngineCanvas({
 	}
 	for (const shape of children.get(pageId) ?? []) visit(shape)
 
-	const ctx: RenderContext = { byId, bindings }
+	const ctx: RenderContext = { byId, bindings, assets }
 	const view = { x: camera.x, y: camera.y, w: width / camera.z, h: height / camera.z }
 	const margin = 200 / camera.z
 	const visible = ordered.filter((shape) => {

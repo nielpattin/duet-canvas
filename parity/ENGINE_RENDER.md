@@ -20,6 +20,10 @@ absent app chrome.
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.
 
+`pnpm test:render` re-captures the fixture and compares the committed reference
+crop. It currently gates at mean < 14, over-16 < 13% and over-32 < 11%; this is
+a regression gate, not the strict parity gate from `PARITY_SPEC.md`.
+
 ## Implemented
 
 - `ShapeUtil` base with geo, note, text, media-card, arrow and draw renderers.
@@ -35,10 +39,11 @@ Evidence: `parity/spikes/engine-render.png`,
 
 - Toolbar, style panel, menus, pages, zoom, chat and mark UI are not mounted.
 - `draw` uses a plain path: no pressure width, jitter or fill.
-- Elbows are sharp three-segment paths, not the measured rounded route.
-- Text marks (bold/italic), links, lists and measured auto-grow are partial.
-- Frames, lines, highlights, embeds, image/video assets and bookmark shapes
-  are not registered yet.
+- Elbows use rounded three-segment paths; the reference route still differs.
+- Text marks (bold/italic/links/lists) render, but measured auto-grow and
+  every TipTap mark are not complete.
+- Image/video assets, frames, lines, highlights, embeds and bookmarks have
+  first-pass renderers; their reference styling is not yet checked.
 - Grid phase and theme palettes need the camera-aware CSS.
 
 This is a static-renderer checkpoint, not a visual parity pass.

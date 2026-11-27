@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+
+// A regression gate for the canvas-only renderer against the committed
+// reference crop. Strict parity gates live in PARITY_SPEC.md; this test keeps
+// the measured drift from getting worse while the renderer is being built.
+const crop = { x: 60, y: 60, width: 640, height: 390 }
+
+test('engine fixture stays within the measured canvas drift', async ({ page }) => {
+	await page.goto('/engine.html')
+	await page.evaluate(() => document.fonts.ready)
+	await page.waitForTimeout(300)
+	const engine = await page.screenshot({ clip: crop })
+	const reference = readFileSync(resolve(import.meta.dirname, 'goldens/gallery-light-1700x900.png'))
+	const metrics = await page.evaluate(
+		async ({ engineB64, referenceB64, width, height }) => {
+			const load = async (url: string) => {
+				const image = new Image()
+				image.src = url
+				await image.decode()
+				return image
+			}
+			const engineImage = await load(engineB64)
+			const referenceImage = await load(referenceB64)
+			const canvas = document.createElement('canvas')
+			canvas.width = width
+			canvas.height = height
+			const context = canvas.getContext('2d')!
+			context.drawImage(engineImage, 0, 0)
+			const enginePixels = context.getImageData(0, 0, width, height).data
+			context.clearRect(0, 0, width, height)
+			context.drawImage(referenceImage, -60, -60)
+			const referencePixels = context.getImageData(0, 0, width, height).data
+			let total = 0
+			let over16 = 0
+			let over32 = 0
+			for (let i = 0; i < enginePixels.length; i += 4) {
+				const delta =
+					(Math.abs(enginePixels[i]! - referencePixels[i]!) +
+						Math.abs(enginePixels[i + 1]! - referencePixels[i + 1]!) +
+						Math.abs(enginePixels[i + 2]! - referencePixels[i + 2]!)) /
+					3
+				total += delta
+				if (delta > 16) over16++
+				if (delta > 32) over32++
+			}
+			const pixels = width * height
+			return { mean: total / pixels, over16: (over16 / pixels) * 100, over32: (over32 / pixels) * 100 }
+		},
+		{
+			engineB64: `data:image/png;base64,${engine.toString('base64')}`,
+			referenceB64: `data:image/png;base64,${reference.toString('base64')}`,
+			width: crop.width,
+			height: crop.height,
+		}
+	)
+	console.log('engine canvas drift', metrics)
+	expect(metrics.mean).toBeLessThan(14)
+	expect(metrics.over16).toBeLessThan(13)
+	expect(metrics.over32).toBeLessThan(11)
+})
