@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import type { CanvasEditor } from '../editor.ts'
 import { panByViewport, viewportToPage, zoomAtViewportPoint, type Camera } from '../model/camera.ts'
 import type { Box, Point } from '../model/geometry.ts'
-import { createBindingId, type TLRecord, type TLShape } from '@tldraw/tlschema'
+import { createBindingId, createShapeId, type TLRecord, type TLShape } from '@tldraw/tlschema'
 import { EngineCanvas } from '../render/EngineCanvas.tsx'
 import { buildScene } from '../render/scene.ts'
 import { useMountEffect } from '../react/useMountEffect.ts'
@@ -12,6 +12,7 @@ import { getSelectionHandle, selectedShapes, selectionBounds } from './selection
 import { resizeBox, resizeShapes, rotateShapes, snapOffset, type ResizeHandle } from './transform.ts'
 import { CaptionEditorOverlay, TextEditorOverlay } from './TextEditorOverlay.tsx'
 import { StylePanel } from '../ui/StylePanel.tsx'
+import { EngineChrome } from '../ui/EngineChrome.tsx'
 import { cloneShapes } from './clipboard.ts'
 import { createArrow } from './arrow.ts'
 import { createDrawShape, createFrameShape, createLineShape, updateFreehand, updateLine } from './tools.ts'
@@ -156,6 +157,56 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const clones = cloneShapes(shapes)
 		editor.run(() => editor.store.put(clones))
 		editor.selection.select(clones.map((shape) => shape.id))
+	}
+
+	const endTool = () => {
+		if (editor.isToolLocked.get()) return
+		editor.setCurrentTool('select')
+		editor.setCursor('default')
+	}
+
+	const addImageFile = async (file: File, point: Point) => {
+		const uploadId = `${crypto.randomUUID()}.${(file.type.split('/')[1] ?? 'png').replace(/[^a-z0-9]/gi, '')}`
+		const response = await fetch(`/uploads/${uploadId}`, { method: 'PUT', body: file })
+		if (!response.ok) return
+		let naturalW = 300
+		let naturalH = 200
+		try {
+			const bitmap = await createImageBitmap(file)
+			naturalW = bitmap.width
+			naturalH = bitmap.height
+			bitmap.close()
+		} catch {
+			// Keep the fallback dimensions for formats the browser cannot decode.
+		}
+		const scale = Math.min(1, 500 / Math.max(naturalW, naturalH))
+		const w = Math.max(1, naturalW * scale)
+		const h = Math.max(1, naturalH * scale)
+		const index = nextIndexAfter(scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index))
+		const assetId = `asset:${crypto.randomUUID()}`
+		const asset = {
+			id: assetId,
+			typeName: 'asset',
+			type: 'image',
+			props: { w: naturalW, h: naturalH, name: file.name, isAnimated: false, mimeType: file.type || 'image/png', src: `/uploads/${uploadId}`, fileSize: file.size },
+			meta: {},
+		}
+		const shape = {
+			id: createShapeId(),
+			typeName: 'shape',
+			type: 'image',
+			x: point.x - w / 2,
+			y: point.y - h / 2,
+			rotation: 0,
+			index,
+			parentId: pageId,
+			isLocked: false,
+			opacity: 1,
+			meta: {},
+			props: { w, h, playing: true, url: '', assetId, crop: null, flipX: false, flipY: false, altText: file.name },
+		}
+		editor.run(() => editor.store.put([asset, shape] as TLRecord[]))
+		editor.selection.select([shape.id as TLShape['id']])
 	}
 
 	const onPointerDown = (event: React.PointerEvent) => {
@@ -416,8 +467,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				recordAllChanges(current.before)
 				editor.selection.select([current.shape.id])
 			}
-			editor.setCurrentTool('select')
-			editor.setCursor('default')
+			endTool()
 			release(event)
 			return
 		}
@@ -430,8 +480,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				recordAllChanges(current.before)
 				editor.selection.select([current.shape.id])
 			}
-			editor.setCurrentTool('select')
-			editor.setCursor('default')
+			endTool()
 			release(event)
 			return
 		}
@@ -445,8 +494,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				recordAllChanges(current.before)
 				editor.selection.select([current.shape.id])
 			}
-			editor.setCurrentTool('select')
-			editor.setCursor('default')
+			endTool()
 			release(event)
 			return
 		}
@@ -476,8 +524,7 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			const created = createArrow(current.start, end, current.sourceId, target?.type !== 'arrow' ? target?.id : undefined, pageId, records)
 			editor.run(() => editor.store.put([created.shape, ...created.bindings]))
 			editor.selection.select([created.shape.id])
-			editor.setCurrentTool('select')
-			editor.setCursor('default')
+			endTool()
 			release(event)
 			return
 		}
@@ -504,6 +551,16 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		drag.current = null
 		setMarquee(null)
 		setLaser(null)
+	}
+
+	const onDrop = (event: React.DragEvent) => {
+		event.preventDefault()
+		const file = [...event.dataTransfer.files].find((candidate) => candidate.type.startsWith('image/'))
+		if (file) void addImageFile(file, pagePoint(event))
+	}
+
+	const onDragOver = (event: React.DragEvent) => {
+		event.preventDefault()
 	}
 
 	const onWheel = (event: React.WheelEvent) => {
@@ -605,8 +662,21 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				})
 			}
 		}
+		const onPaste = (event: ClipboardEvent) => {
+			const target = event.target as HTMLElement | null
+			if (target?.closest('input, textarea, [contenteditable="true"]')) return
+			const file = [...(event.clipboardData?.files ?? [])].find((candidate) => candidate.type.startsWith('image/'))
+			if (!file) return
+			event.preventDefault()
+			const camera = editor.camera.get()
+			void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }))
+		}
 		window.addEventListener('keydown', onKeyDown)
-		return () => window.removeEventListener('keydown', onKeyDown)
+		window.addEventListener('paste', onPaste)
+		return () => {
+			window.removeEventListener('keydown', onKeyDown)
+			window.removeEventListener('paste', onPaste)
+		}
 	})
 
 	const cursorStyle = typeof cursor === 'string' ? cursor : 'default'
@@ -622,9 +692,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			onWheel={onWheel}
 			onDoubleClick={onDoubleClick}
 			onContextMenu={onContextMenu}
+			onDrop={onDrop}
+			onDragOver={onDragOver}
 		>
 			<EngineCanvas editor={editor} width={width} height={height} marquee={marquee} editingId={editingId} laser={laser ?? undefined} />
 			<StylePanel editor={editor} />
+			<EngineChrome editor={editor} />
 			{editingId && scene.byId.get(editingId)?.type === 'media-card' && (
 				<CaptionEditorOverlay
 					shape={scene.byId.get(editingId)!}

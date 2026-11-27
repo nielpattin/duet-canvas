@@ -25,6 +25,7 @@ export function EngineCanvas({
 	const camera = useValue(editor.camera)
 	const selectedIds = useValue(editor.selection.selectedIds)
 	const records = useValue('canvas-records', () => editor.store.allRecords(), [editor.store, editor])
+	const colorScheme = useValue(editor.colorScheme)
 	const scene = buildScene(records, pageId)
 	const ctx = sceneContext(scene)
 	const view = { x: camera.x, y: camera.y, w: width / camera.z, h: height / camera.z }
@@ -60,6 +61,7 @@ export function EngineCanvas({
 	return (
 		<div
 			className="engine-canvas"
+			data-theme={colorScheme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : colorScheme}
 			data-selected-ids={selectedIds.join(',')}
 			data-selected-types={selectedIds.map((id) => scene.byId.get(id)?.type ?? '').join(',')}
 			data-camera-z={camera.z}

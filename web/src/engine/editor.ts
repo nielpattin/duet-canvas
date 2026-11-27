@@ -19,6 +19,8 @@ export class CanvasEditor {
 	readonly camera = atom<Camera>('camera', DEFAULT_CAMERA)
 	readonly cursor = atom<Cursor>('cursor', 'default')
 	readonly currentToolId = atom<string>('currentToolId', 'select')
+	readonly isToolLocked = atom<boolean>('isToolLocked', false)
+	readonly colorScheme = atom<'light' | 'dark' | 'system'>('colorScheme', 'light')
 
 	constructor(store: CanvasStore = createCanvasStore()) {
 		this.store = store

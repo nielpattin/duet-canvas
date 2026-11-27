@@ -46,6 +46,14 @@ regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 - Draw segments decoded through the MIT `b64Vecs` data layer.
 - Media-card image/video plus caption strip.
 
+## Chrome (Phase 7, partial)
+
+`/engine-app.html` and the fixture mount a compact chrome: page picker, undo/redo,
+delete/duplicate, item and mark counts, Agent chat button, tool bar, zoom
+controls, tool lock, light/dark/system selection, and the style panel. The canvas
+theme switches its paper and grid; renderer label palettes and the chrome's own
+dark palette are still light-only. Evidence: `parity/spikes/engine-chrome.png`.
+
 ## Gaps
 
 - Toolbar, style panel, menus, pages, zoom, chat and mark UI are not mounted.
