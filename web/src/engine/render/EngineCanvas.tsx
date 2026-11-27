@@ -31,8 +31,10 @@ export function EngineCanvas({
 	})
 
 	let selectionBox: Box | null = null
+	let selectedRotation: number | null = null
 	for (const shape of scene.ordered) {
 		if (!selectedIds.includes(shape.id)) continue
+		if (selectedIds.length === 1) selectedRotation = shape.rotation
 		const bounds = shapeBounds(shape, ctx)
 		selectionBox = selectionBox ? uniteBoxes(selectionBox, bounds) : bounds
 	}
@@ -40,12 +42,18 @@ export function EngineCanvas({
 	const svgTransform = `translate(${-camera.x * camera.z} ${-camera.y * camera.z}) scale(${camera.z})`
 	const selectionStroke = 1.5 / camera.z
 	const handleSize = 8 / camera.z
+	const rotationPoint = selectionBox
+		? { x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y - 24 / camera.z }
+		: null
 
 	return (
 		<div
 			className="engine-canvas"
 			data-selected-ids={selectedIds.join(',')}
 			data-camera-z={camera.z}
+			data-selected-rotation={selectedRotation ?? 0}
+			data-camera-x={camera.x}
+			data-camera-y={camera.y}
 			style={{
 				width,
 				height,
@@ -98,6 +106,26 @@ export function EngineCanvas({
 									strokeWidth={selectionStroke}
 								/>
 							))}
+							{rotationPoint && (
+								<g>
+									<line
+										x1={selectionBox.x + selectionBox.w / 2}
+										y1={selectionBox.y}
+										x2={rotationPoint.x}
+										y2={rotationPoint.y}
+										stroke="#4263eb"
+										strokeWidth={selectionStroke}
+									/>
+									<circle
+										cx={rotationPoint.x}
+										cy={rotationPoint.y}
+										r={handleSize / 2}
+										fill="#ffffff"
+										stroke="#4263eb"
+										strokeWidth={selectionStroke}
+									/>
+								</g>
+							)}
 						</g>
 					)}
 					{marquee && marquee.w > 0 && marquee.h > 0 && (

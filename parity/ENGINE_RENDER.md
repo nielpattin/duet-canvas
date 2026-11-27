@@ -54,7 +54,7 @@ This is a static-renderer checkpoint, not a visual parity pass.
 It loads the server snapshot, applies remote updates, and shows the real canvas
 including uploaded media. Evidence: `parity/spikes/engine-app.png`.
 
-It has no toolbar, tools or editing yet. Selection, marquee, shape drag, undo,
-hand pan and zoom are wired; the camera starts at 1:1.
+It has no toolbar, tools or editing yet. Selection, marquee, shape drag, resize, rotation, snapping, undo, hand pan and
+zoom are wired; the camera starts at 1:1.
 
-Evidence: `parity/spikes/engine-select.png`.
+Evidence: `parity/spikes/engine-select.png`, `parity/spikes/engine-transform.png`.

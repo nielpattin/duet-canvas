@@ -8,11 +8,32 @@ import { EngineCanvas } from '../render/EngineCanvas.tsx'
 import { buildScene } from '../render/scene.ts'
 import { useMountEffect } from '../react/useMountEffect.ts'
 import { boundsIntersectBox, hitTest } from './hitTest.ts'
+import { getSelectionHandle, selectedShapes, selectionBounds } from './selection.ts'
+import { resizeBox, resizeShapes, rotateShapes, snapOffset, type ResizeHandle } from './transform.ts'
+import { sceneContext } from '../render/scene.ts'
+import { shapeBounds } from '../render/shapeUtils.tsx'
 
 type Drag =
 	| { mode: 'pan'; startX: number; startY: number; camera: Camera }
 	| { mode: 'marquee'; start: Point; additive: boolean }
-	| { mode: 'move'; start: Point; ids: string[]; originals: Map<string, TLShape>; moved: boolean }
+	| {
+			mode: 'move'
+			start: Point
+			ids: string[]
+			originals: Map<string, TLShape>
+			before: Map<string, TLShape>
+			startBox: Box
+			others: Box[]
+			moved: boolean
+	  }
+	| {
+			mode: 'resize'
+			handle: ResizeHandle
+			startBox: Box
+			originals: Array<{ shape: TLShape; bounds: Box }>
+			before: Map<string, TLShape>
+	  }
+	| { mode: 'rotate'; center: Point; startAngle: number; originals: TLShape[]; before: Map<string, TLShape> }
 
 function normalizedBox(a: Point, b: Point): Box {
 	return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
@@ -48,6 +69,17 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		container.current?.releasePointerCapture(event.pointerId)
 	}
 
+	const recordTransform = (before: Map<string, TLShape>) => {
+		const updated: Record<string, [TLShape, TLShape]> = {}
+		for (const [id, previous] of before) {
+			const after = editor.store.get(id as TLShape['id']) as TLShape | undefined
+			if (after && JSON.stringify(after) !== JSON.stringify(previous)) {
+				updated[id] = [previous, after]
+			}
+		}
+		if (Object.keys(updated).length > 0) editor.history.record({ added: {}, updated, removed: {} })
+	}
+
 	const onPointerDown = (event: React.PointerEvent) => {
 		if (event.button !== 0 && event.button !== 1) return
 		event.preventDefault()
@@ -58,6 +90,34 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 			return
 		}
 		const point = pagePoint(event)
+		const selectedIds = editor.selection.selectedIds.get()
+		const box = selectionBounds(scene, selectedIds)
+		const handle = box ? getSelectionHandle(box, point, camera.z) : null
+		if (box && handle) {
+			const ctx = sceneContext(scene)
+			const before = new Map<string, TLShape>()
+			for (const shape of selectedShapes(scene, selectedIds)) before.set(shape.id, shape)
+			if (handle === 'rotate') {
+				const center = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+				drag.current = {
+					mode: 'rotate',
+					center,
+					startAngle: Math.atan2(point.y - center.y, point.x - center.x),
+					originals: [...before.values()],
+					before,
+				}
+			} else {
+				drag.current = {
+					mode: 'resize',
+					handle,
+					startBox: box,
+					originals: [...before.values()].map((shape) => ({ shape, bounds: shapeBounds(shape, ctx) })),
+					before,
+				}
+			}
+			capture(event)
+			return
+		}
 		const hit = hitTest(scene, point, 8 / camera.z)
 		if (hit) {
 			const current = editor.selection.selectedIds.get()
@@ -73,7 +133,14 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 				if (shape) originals.set(id, shape)
 			}
 			if (next.includes(hit.id)) {
-				drag.current = { mode: 'move', start: point, ids: next, originals, moved: false }
+				const ctx = sceneContext(scene)
+				const startBox = selectionBounds(scene, next) ?? { x: point.x, y: point.y, w: 0, h: 0 }
+				const others: Box[] = []
+				for (const shape of scene.ordered) {
+					if (next.includes(shape.id)) continue
+					others.push(shapeBounds(shape, ctx))
+				}
+				drag.current = { mode: 'move', start: point, ids: next, originals, before: new Map(originals), startBox, others, moved: false }
 				capture(event)
 			}
 			return
@@ -98,15 +165,27 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		}
 		if (current.mode === 'move') {
 			const point = pagePoint(event)
-			const dx = point.x - current.start.x
-			const dy = point.y - current.start.y
-			if (!current.moved && Math.hypot(dx, dy) < 3) return
+			const rawDx = point.x - current.start.x
+			const rawDy = point.y - current.start.y
+			if (!current.moved && Math.hypot(rawDx, rawDy) < 3) return
 			current.moved = true
+			const snapped = snapOffset(current.startBox, current.others, rawDx, rawDy, 6 / camera.z)
 			const next: TLShape[] = []
 			for (const original of current.originals.values()) {
-				next.push({ ...original, x: original.x + dx, y: original.y + dy })
+				next.push({ ...original, x: original.x + snapped.dx, y: original.y + snapped.dy })
 			}
 			editor.store.put(next)
+			return
+		}
+		if (current.mode === 'resize') {
+			const nextBox = resizeBox(current.startBox, current.handle, pagePoint(event))
+			editor.store.put(resizeShapes(current.originals, current.startBox, nextBox))
+			return
+		}
+		if (current.mode === 'rotate') {
+			const point = pagePoint(event)
+			const angle = Math.atan2(point.y - current.center.y, point.x - current.center.x)
+			editor.store.put(rotateShapes(current.originals, angle - current.startAngle))
 			return
 		}
 		setMarquee(normalizedBox(current.start, pagePoint(event)))
@@ -116,18 +195,12 @@ export function InteractiveCanvas({ editor, width, height }: { editor: CanvasEdi
 		const current = drag.current
 		drag.current = null
 		if (current?.mode === 'move') {
-			if (current.moved) {
-				const updated: Record<string, [TLShape, TLShape]> = {}
-				for (const [id, before] of current.originals) {
-					const after = editor.store.get(id as TLShape['id']) as TLShape | undefined
-					if (after && (after.x !== before.x || after.y !== before.y)) {
-						updated[id] = [before, after]
-					}
-				}
-				if (Object.keys(updated).length > 0) {
-					editor.history.record({ added: {}, updated, removed: {} })
-				}
-			}
+			if (current.moved) recordTransform(current.before)
+			release(event)
+			return
+		}
+		if (current?.mode === 'resize' || current?.mode === 'rotate') {
+			recordTransform(current.before)
 			release(event)
 			return
 		}
