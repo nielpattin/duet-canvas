@@ -27,6 +27,8 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const selection = useValue(editor.selection.selectedIds)
 	const records = useValue('chrome-records', () => editor.store.allRecords(), [editor.store, editor])
 	const [menu, setMenu] = useState(false)
+	const [help, setHelp] = useState(false)
+	const [toast, setToast] = useState<string | null>(null)
 	const pages = sortedPages(editor.store)
 	const shapes = records.filter((record): record is TLShape => record.typeName === 'shape')
 	const openMarks = shapes.filter((shape) => (shape.meta as { kind?: string; status?: string }).kind === 'mark' && (shape.meta as { status?: string }).status === 'open')
@@ -53,6 +55,17 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 	const idsShapes = () => shapes.filter((shape) => selection.includes(shape.id))
 	const zoom = (factor: number) =>
 		editor.camera.set(zoomAtViewportPoint(camera, { x: window.innerWidth / 2, y: window.innerHeight / 2 }, camera.z * factor))
+	const exportJson = () => {
+		const blob = new Blob([JSON.stringify(editor.store.allRecords(), null, 2)], { type: 'application/json' })
+		const url = URL.createObjectURL(blob)
+		const anchor = document.createElement('a')
+		anchor.href = url
+		anchor.download = 'canvas.json'
+		anchor.click()
+		URL.revokeObjectURL(url)
+		setToast('Exported canvas.json')
+		setMenu(false)
+	}
 	const newPage = () => {
 		const page = createPage(editor.store, `Page ${pages.length + 1}`)
 		editor.currentPageId.set(page.id)
@@ -88,7 +101,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 				<button title="Agent chat" style={pill}>Agent chat</button>
 				<button onClick={() => setMenu((value) => !value)} title="More" aria-label="More" style={pill}>⋯</button>
 			</div>
-			<div data-engine-toolbar onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
+			<div data-engine-toolbar onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: 4, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 24px rgba(15,23,31,0.12)', zIndex: 6 }}>
 				{TOOLS.map(([id, label, path]) => (
 					<button key={id} data-tool={id} title={label} aria-label={label} onClick={() => setTool(id)} style={{ ...toolButton, background: tool === id ? '#e7f5ff' : 'transparent', color: tool === id ? '#1c7ed6' : '#495057' }}>
 						<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
@@ -107,8 +120,28 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
 					<button onClick={() => setTheme('dark')} style={menuButton}>Dark theme {scheme === 'dark' ? '✓' : ''}</button>
 					<button onClick={() => setTheme('system')} style={menuButton}>System theme {scheme === 'system' ? '✓' : ''}</button>
 					<button onClick={() => { editor.isToolLocked.set(!locked); setMenu(false) }} style={menuButton}>Tool lock {locked ? '✓' : ''}</button>
+					<button onClick={exportJson} style={menuButton}>Export JSON</button>
+					<button onClick={() => { setHelp(true); setMenu(false) }} style={menuButton}>Keyboard shortcuts</button>
 				</div>
 			)}
+			{help && (
+				<div data-engine-help onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,31,0.25)', display: 'grid', placeItems: 'center', zIndex: 20 }} onClick={() => setHelp(false)}>
+					<div onClick={(event) => event.stopPropagation()} style={{ ...chromeBar({}), position: 'relative', display: 'grid', gap: 8, width: 330, padding: 18 }}>
+						<strong style={{ font: '600 15px IBM Plex Sans, sans-serif' }}>Keyboard shortcuts</strong>
+						{[
+							['V / H', 'Select / hand'],
+							['D / L / G', 'Draw / line / highlight'],
+							['A / F', 'Arrow / frame'],
+							['E / K', 'Eraser / laser'],
+							['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'],
+							['Ctrl+C / Ctrl+V / Ctrl+D', 'Copy / paste / duplicate'],
+							['Ctrl+M', 'Mark selection'],
+						].map(([keys, label]) => <div key={keys} style={{ display: 'flex', justifyContent: 'space-between', gap: 20, font: '13px IBM Plex Sans, sans-serif' }}><span>{label}</span><code>{keys}</code></div>)}
+						<button onClick={() => setHelp(false)} style={{ ...pill, justifySelf: 'end' }}>Close</button>
+					</div>
+				</div>
+			)}
+			{toast && <div data-engine-toast onPointerDown={(event) => event.stopPropagation()} style={{ position: 'absolute', bottom: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 9, ...pill, cursor: 'default' }}>{toast}</div>}
 		</>
 	)
 }
