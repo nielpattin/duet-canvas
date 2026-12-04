@@ -260,6 +260,9 @@ export function EngineChrome({
     editor,
   ]);
   const [menu, setMenu] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(
+    () => localStorage.getItem("duet-canvas:minimap") !== "hidden",
+  );
   const [help, setHelp] = useState(false);
   const [toolsMenu, setToolsMenu] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -345,6 +348,14 @@ export function EngineChrome({
     const page = createPage(editor.store, `Page ${pages.length + 1}`);
     editor.currentPageId.set(page.id);
     setMenu(false);
+  };
+  const toggleMinimap = () => {
+    setShowMinimap((shown) => {
+      const next = !shown;
+      if (next) localStorage.removeItem("duet-canvas:minimap");
+      else localStorage.setItem("duet-canvas:minimap", "hidden");
+      return next;
+    });
   };
   const setTheme = (next: "light" | "dark" | "system") => {
     editor.colorScheme.set(next);
@@ -590,7 +601,7 @@ export function EngineChrome({
           ))}
         </div>
       )}
-      <Minimap editor={editor} width={width} height={height} dark={dark} />
+      {showMinimap && <Minimap editor={editor} width={width} height={height} dark={dark} />}
       <div
         data-engine-zoom
         data-dark={dark}
@@ -652,6 +663,14 @@ export function EngineChrome({
             checked={locked}
             onClick={() => {
               editor.isToolLocked.set(!locked);
+              setMenu(false);
+            }}
+          />
+          <MenuItem
+            label="Minimap"
+            checked={showMinimap}
+            onClick={() => {
+              toggleMinimap();
               setMenu(false);
             }}
           />

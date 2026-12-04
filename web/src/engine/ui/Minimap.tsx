@@ -4,7 +4,7 @@ import type { CanvasEditor } from "../editor.ts";
 import type { Box } from "../model/geometry.ts";
 import { uniteBoxes } from "../model/geometry.ts";
 import type { MinimapFit } from "../model/minimap.ts";
-import { cameraCenteredOn } from "../model/camera.ts";
+import { cameraCenteredOn, fitBounds } from "../model/camera.ts";
 import { fitMinimap, minimapToPage, minimapWorld, pageToMinimap } from "../model/minimap.ts";
 import { buildScene, sceneContext } from "../render/scene.ts";
 import { getShapeUtil, shapeBounds } from "../render/shapeUtils.tsx";
@@ -113,7 +113,7 @@ export function Minimap({
         data-minimap
         role="group"
         aria-label="Minimap"
-        title="Click or drag to move the canvas"
+        title="Click or drag to move the canvas; double-click to fit content"
         onPointerDown={(event) => {
           event.stopPropagation();
           event.preventDefault();
@@ -135,6 +135,13 @@ export function Minimap({
         }}
         onPointerCancel={() => {
           dragFit.current = null;
+        }}
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          if (!content) return;
+          editor.camera.set(
+            fitBounds(content, { w: Math.max(1, width), h: Math.max(1, height) }, 48),
+          );
         }}
         onLostPointerCapture={() => {
           dragFit.current = null;
