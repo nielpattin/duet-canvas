@@ -14,7 +14,6 @@ Status: early (0.1). Expect rough edges. It is a local, single-user tool.
 ## Requirements
 
 - Node.js 22.18+, 24.11+ or 26+ (the server runs TypeScript directly) and [bun](https://bun.sh) 1.4.5.
-- Optional: the [Vite+](https://viteplus.dev) CLI (`vp`) to run `vp check`, `vp dev` and `vp build` directly. Everything also runs through `bun run` without it.
 - Optional: one or more of [omp](https://github.com/can1357/oh-my-pi), [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [opencode](https://opencode.ai) or [pi](https://github.com/earendil-works/pi) on your `PATH`, each already signed in, for the in-app chat. Not needed if you only connect an MCP client.
 - Optional: Docker, to run the server without Node.
 
@@ -23,9 +22,8 @@ Status: early (0.1). Expect rough edges. It is a local, single-user tool.
 ```sh
 git clone https://github.com/nielpattin/duet-canvas.git && cd duet-canvas
 bun install
-bun run dev       # web http://localhost:5173 (use this one), server on :5858
-# with a server already running on :5858, start only the web app:
-bun run --cwd web dev
+bun run dev              # web on http://localhost:5173, server on :5858
+bun run --cwd web dev    # web only
 # or production-style:
 bun run build && bun run start   # everything on http://localhost:5858
 # or Docker:
@@ -161,7 +159,7 @@ bun run typecheck              # all packages
 bun run --cwd server test      # server unit tests
 bun run build                  # rebuild web/dist (the server serves the built files)
 bun run test:engine            # engine unit tests (node --test)
-vp check                       # format, lint and type check; also runs on pre-commit
+vp check                       # format, lint and type check
 ```
 
 `server/` is the Hono + MCP + room server, `web/` is the Vite/React app with the in-house canvas engine, and `bin/` is the `cduet` CLI.

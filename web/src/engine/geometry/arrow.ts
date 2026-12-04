@@ -1,6 +1,6 @@
 import type { Point } from "../model/geometry.ts";
 
-// Measurements from the reference renderer (parity/SPIKE_ARROW.md).
+// Measurements taken from the reference renderer.
 export const ARROW_HEAD_LENGTH = 9.0933;
 export const ARROW_HEAD_HALF_WIDTH = 5.25;
 export const ARROW_TERMINAL_GAP = 13.5;

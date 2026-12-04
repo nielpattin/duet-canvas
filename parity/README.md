@@ -22,7 +22,7 @@ bun run parity:text          # text display and TipTap editing metrics
 Playwright's `webServer` on port 5859. Run them from the repository root.
 
 If a reference server is already running on 5859, Playwright reuses it; stop it
-first if you need a reseed. The user's server on 5858 is never touched.
+first if you need a reseed.
 
 ## Layout
 
@@ -40,7 +40,6 @@ parity/goldens/                committed reference PNGs
 2. Add a case to `capture.spec.ts` only when the new engine can render the same
    scene; a golden without a new-engine counterpart is not parity.
 3. Capture with `test:visual:update`, inspect the diff, then commit the golden.
-4. Add the row to `PARITY_MATRIX.md`.
 
 The reference server is tldraw-licensed. It is a development tool, not a runtime
 dependency; see `LICENSES.md`.

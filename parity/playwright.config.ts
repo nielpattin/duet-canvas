@@ -33,7 +33,7 @@ export default defineConfig({
       // Reference re-captures drift by ~1px on canvas edges because tldraw's
       // initial camera fit depends on the layout pass. This bound only keeps
       // the reference self-check from failing on its own noise; the new-engine
-      // gates in PARITY_SPEC.md are separate and stricter.
+      // gate is separate and stricter.
       maxDiffPixels: 20_000,
       threshold: 0.2,
     },

@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
 // A regression gate for the canvas-only renderer against the committed
-// reference crop. Strict parity gates live in PARITY_SPEC.md; this test keeps
-// the measured drift from getting worse while the renderer is being built.
+// reference crop. This keeps the measured drift from getting worse while the
+// renderer is being built.
 const crop = { x: 60, y: 60, width: 640, height: 390 };
 
 test("engine fixture stays within the measured canvas drift", async ({ page }) => {
