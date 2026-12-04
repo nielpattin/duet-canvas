@@ -137,6 +137,9 @@ export function InteractiveCanvas({
   const clipboard = useRef<TLShape[]>([]);
   const spaceTool = useRef<string | null>(null);
   const rightDragMoved = useRef(false);
+  // Handlers registered once must read the current size, not the initial zero.
+  const viewport = useRef({ width, height });
+  viewport.current = { width, height };
   const camera = useValue(editor.camera);
   const pageId = useValue(editor.currentPageId);
   const tool = useValue(editor.currentToolId);
@@ -1193,12 +1196,20 @@ export function InteractiveCanvas({
       } else if (!event.ctrlKey && !event.metaKey && (event.key === "=" || event.key === "+")) {
         const current = editor.camera.get();
         editor.camera.set(
-          zoomAtViewportPoint(current, { x: width / 2, y: height / 2 }, current.z * 1.2),
+          zoomAtViewportPoint(
+            current,
+            { x: viewport.current.width / 2, y: viewport.current.height / 2 },
+            current.z * 1.2,
+          ),
         );
       } else if (!event.ctrlKey && !event.metaKey && event.key === "-") {
         const current = editor.camera.get();
         editor.camera.set(
-          zoomAtViewportPoint(current, { x: width / 2, y: height / 2 }, current.z / 1.2),
+          zoomAtViewportPoint(
+            current,
+            { x: viewport.current.width / 2, y: viewport.current.height / 2 },
+            current.z / 1.2,
+          ),
         );
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -1267,7 +1278,13 @@ export function InteractiveCanvas({
       if (!file) return;
       event.preventDefault();
       const camera = editor.camera.get();
-      void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }));
+      void addImageFile(
+        file,
+        viewportToPage(camera, {
+          x: viewport.current.width / 2,
+          y: viewport.current.height / 2,
+        }),
+      );
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -1291,7 +1308,14 @@ export function InteractiveCanvas({
     const onAddImage = (event: Event) => {
       const file = (event as CustomEvent<File>).detail;
       const camera = editor.camera.get();
-      if (file) void addImageFile(file, viewportToPage(camera, { x: width / 2, y: height / 2 }));
+      if (file)
+        void addImageFile(
+          file,
+          viewportToPage(camera, {
+            x: viewport.current.width / 2,
+            y: viewport.current.height / 2,
+          }),
+        );
     };
     window.addEventListener("duet-add-image", onAddImage);
     window.addEventListener("paste", onPaste);
