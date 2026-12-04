@@ -46,7 +46,9 @@
 .engine-overlay img[data-pixel-art="true"] {
   image-rendering: pixelated;
 }
-.engine-canvas[data-zoomed-out="true"] .engine-overlay img[data-pixel-art="true"] {
+.engine-canvas[data-zoomed-out="true"]
+  .engine-overlay
+  img[data-pixel-art="true"]:not([data-pixel-force="true"]) {
   image-rendering: auto;
 }
 

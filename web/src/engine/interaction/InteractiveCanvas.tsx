@@ -41,7 +41,7 @@ import {
   updateLine,
 } from "./tools.ts";
 import { nextIndexAfter } from "../model/indexing.ts";
-import { imageUploadProblem } from "../model/image.ts";
+import { imageUploadProblem, pixelationFor } from "../model/image.ts";
 import { sceneContext } from "../render/scene.ts";
 import { arrowGeometry, shapeBounds, textOriginFor } from "../render/shapeUtils.tsx";
 
@@ -384,6 +384,33 @@ export function InteractiveCanvas({
       editor.store.put(cards as TLShape[]);
     });
     editor.selection.select(cards.map((card) => card.id));
+  };
+
+  const pixelationOf = (shape: TLShape) => {
+    const props = shape.props as { assetId?: string; w?: number; h?: number };
+    const asset = props.assetId ? scene.assets.get(props.assetId) : undefined;
+    const assetProps = asset?.props as { w?: number; h?: number } | undefined;
+    return pixelationFor(
+      shape.meta as { pixelated?: boolean },
+      { w: Number(assetProps?.w ?? 0), h: Number(assetProps?.h ?? 0) },
+      { w: Number(props.w ?? 0), h: Number(props.h ?? 0) },
+    );
+  };
+
+  const selectedImages = () => selected().filter((shape) => shape.type === "image");
+
+  const togglePixelated = () => {
+    const images = selectedImages();
+    if (images.length === 0) return;
+    const next = pixelationOf(images[0]!) === "smooth";
+    editor.run(() =>
+      editor.store.put(
+        images.map((shape) => ({
+          ...shape,
+          meta: { ...(shape.meta as object), pixelated: next },
+        })) as TLShape[],
+      ),
+    );
   };
 
   const refitRegions = () => {
@@ -1356,6 +1383,9 @@ export function InteractiveCanvas({
   });
 
   const cursorStyle = typeof cursor === "string" ? cursor : "default";
+  const imagesInSelection = selectedImages();
+  const pixelatedSelection =
+    imagesInSelection.length > 0 && pixelationOf(imagesInSelection[0]!) !== "smooth";
   return (
     <div
       ref={container}
@@ -1431,7 +1461,16 @@ export function InteractiveCanvas({
               },
             ],
             ...(selected().some((shape) => shape.type === "image")
-              ? [["Convert to media card", () => convertImageToMediaCard()] as [string, () => void]]
+              ? [
+                  ["Convert to media card", () => convertImageToMediaCard()] as [
+                    string,
+                    () => void,
+                  ],
+                  [`${pixelatedSelection ? "✓ " : ""}Pixelated`, () => togglePixelated()] as [
+                    string,
+                    () => void,
+                  ],
+                ]
               : []),
             ["Mark selection", () => markSelection()],
             ["Delete", () => deleteSelection()],

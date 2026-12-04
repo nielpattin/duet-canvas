@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_IMAGE_BYTES, imageUploadProblem, isPixelArt } from "../../src/engine/model/image.ts";
+import {
+  MAX_IMAGE_BYTES,
+  imageUploadProblem,
+  isPixelArt,
+  pixelationFor,
+} from "../../src/engine/model/image.ts";
 
 test("a small image shown at its natural size is pixel art", () => {
   assert.equal(isPixelArt({ w: 64, h: 64 }, { w: 64, h: 64 }), true);
@@ -42,4 +47,20 @@ test("images over 25 MB are rejected", () => {
 
 test("an image exactly at the limit is accepted", () => {
   assert.equal(imageUploadProblem({ type: "image/png", size: MAX_IMAGE_BYTES }), null);
+});
+
+test("an explicit pixelated image is forced on", () => {
+  assert.equal(
+    pixelationFor({ pixelated: true }, { w: 1200, h: 800 }, { w: 500, h: 333 }),
+    "force",
+  );
+});
+
+test("an explicit smooth image stays smooth", () => {
+  assert.equal(pixelationFor({ pixelated: false }, { w: 64, h: 64 }, { w: 64, h: 64 }), "smooth");
+});
+
+test("without a preference the pixel-art heuristic decides", () => {
+  assert.equal(pixelationFor({}, { w: 64, h: 64 }, { w: 64, h: 64 }), "auto");
+  assert.equal(pixelationFor({}, { w: 1200, h: 800 }, { w: 500, h: 333 }), "smooth");
 });

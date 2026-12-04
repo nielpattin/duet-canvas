@@ -29,3 +29,19 @@ export function imageUploadProblem(file: { type: string; size: number }): string
     return `That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 25 MB.`;
   return null;
 }
+
+export type Pixelation = "force" | "auto" | "smooth";
+
+/**
+ * How an image should be scaled: an explicit per-image choice, or the small
+ * source heuristic when the shape has no preference.
+ */
+export function pixelationFor(
+  meta: { pixelated?: boolean },
+  source: { w: number; h: number },
+  display: { w: number; h: number },
+): Pixelation {
+  if (meta.pixelated === true) return "force";
+  if (meta.pixelated === false) return "smooth";
+  return isPixelArt(source, display) ? "auto" : "smooth";
+}

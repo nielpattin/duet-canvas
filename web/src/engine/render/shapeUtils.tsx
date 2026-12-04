@@ -12,7 +12,7 @@ import { CAPTION_H } from "../model/mediaCard.ts";
 import { RichText } from "./RichText.tsx";
 import { measureTextHeight } from "./measureText.ts";
 import { inkyEllipsePath, inkyPolygonPath } from "./inky.ts";
-import { isPixelArt } from "../model/image.ts";
+import { pixelationFor } from "../model/image.ts";
 
 type Props = Record<string, unknown>;
 
@@ -895,12 +895,18 @@ class ImageUtil extends ShapeUtil {
     const props = propsOf(shape);
     const w = Number(props.w ?? 0);
     const h = Number(props.h ?? 0);
+    const pixelation = pixelationFor(
+      shape.meta as { pixelated?: boolean },
+      this.natural(shape, ctx),
+      { w, h },
+    );
     return (
       <img
         key={shape.id}
         src={this.src(shape, ctx)}
         alt={String(props.altText ?? "")}
-        data-pixel-art={isPixelArt(this.natural(shape, ctx), { w, h }) ? "true" : undefined}
+        data-pixel-art={pixelation !== "smooth" ? "true" : undefined}
+        data-pixel-force={pixelation === "force" ? "true" : undefined}
         style={{
           position: "absolute",
           left: abs.x,
