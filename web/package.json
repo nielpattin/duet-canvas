@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "vp dev",
+    "build": "tsc && vp build",
     "typecheck": "tsc",
     "typecheck:engine": "tsc -p tsconfig.test.json",
     "test:engine": "node --test \"test/engine/**/*.test.ts\""
@@ -33,6 +33,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

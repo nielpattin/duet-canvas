@@ -65,18 +65,18 @@ Any other deviation is added to `PARITY_EXCEPTIONS.md` with a screenshot, a reas
 
 ### 3.2 Custom, tldraw-specific code to port
 
-| File | Lines | What it does |
-| --- | ---: | --- |
-| `web/src/App.tsx` | 155 | Wiring, assets, overrides, session restore |
-| `web/src/marks.ts` | 252 | Mark/region/reply rules and creation |
-| `web/src/markAssist.tsx` | 217 | Ask badge, actions, context-menu items, pill |
-| `web/src/mediaCard.tsx` | 204 | Media card shape + user-media conversion |
-| `web/src/AgentBadges.tsx` | 95 | Spark badges, pair outlines |
-| `web/src/MarkTool.ts` | 27 | Mark tool state node |
-| `server/src/shapes.ts` | 1,319 | MCP shape model, layout, badges, arrows, media |
-| `server/src/mcp.ts` | 361 | MCP tools, instructions, clock |
-| `server/src/mediaCard.ts` | 41 | Shared media-card schema |
-| `server/src/room.ts` | 20 | Sync room + SQLite storage |
+| File                      | Lines | What it does                                   |
+| ------------------------- | ----: | ---------------------------------------------- |
+| `web/src/App.tsx`         |   155 | Wiring, assets, overrides, session restore     |
+| `web/src/marks.ts`        |   252 | Mark/region/reply rules and creation           |
+| `web/src/markAssist.tsx`  |   217 | Ask badge, actions, context-menu items, pill   |
+| `web/src/mediaCard.tsx`   |   204 | Media card shape + user-media conversion       |
+| `web/src/AgentBadges.tsx` |    95 | Spark badges, pair outlines                    |
+| `web/src/MarkTool.ts`     |    27 | Mark tool state node                           |
+| `server/src/shapes.ts`    | 1,319 | MCP shape model, layout, badges, arrows, media |
+| `server/src/mcp.ts`       |   361 | MCP tools, instructions, clock                 |
+| `server/src/mediaCard.ts` |    41 | Shared media-card schema                       |
+| `server/src/room.ts`      |    20 | Sync room + SQLite storage                     |
 
 The custom code is MIT and stays ours; the tldraw APIs it calls are the porting surface (§Appendix A).
 
@@ -123,14 +123,14 @@ CREATE TABLE metadata (
 
 ### 4.1 Keep — MIT packages (verified in `node_modules`)
 
-| Package | Version | Licence | We use it for |
-| --- | --- | --- | --- |
-| `@tldraw/tlschema` | 5.6.0 | MIT | Records, shape props, bindings, assets, pages, rich text type, validators, IDs, migrations |
-| `@tldraw/store` | 5.6.0 | MIT | `Store`, `RecordType`, `RecordsDiff`, `applyDiff`, `extractingChanges`, side effects, snapshots, migrations, queries |
-| `@tldraw/state` | 5.6.0 | MIT | Atoms, `react`, `computed`, transactions |
-| `@tldraw/state-react` | 5.6.0 | MIT | `useValue` / React bindings |
-| `@tldraw/utils` | 5.6.0 | MIT | Fractional index keys, sorting, object/array helpers, media type helpers |
-| `@tldraw/validate` | 5.6.0 | MIT | `T` validators used by shape/schema definitions |
+| Package               | Version | Licence | We use it for                                                                                                        |
+| --------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `@tldraw/tlschema`    | 5.6.0   | MIT     | Records, shape props, bindings, assets, pages, rich text type, validators, IDs, migrations                           |
+| `@tldraw/store`       | 5.6.0   | MIT     | `Store`, `RecordType`, `RecordsDiff`, `applyDiff`, `extractingChanges`, side effects, snapshots, migrations, queries |
+| `@tldraw/state`       | 5.6.0   | MIT     | Atoms, `react`, `computed`, transactions                                                                             |
+| `@tldraw/state-react` | 5.6.0   | MIT     | `useValue` / React bindings                                                                                          |
+| `@tldraw/utils`       | 5.6.0   | MIT     | Fractional index keys, sorting, object/array helpers, media type helpers                                             |
+| `@tldraw/validate`    | 5.6.0   | MIT     | `T` validators used by shape/schema definitions                                                                      |
 
 `@tldraw/tlschema` depends only on the MIT packages above. Pin all six to `5.6.0` for the migration; do not upgrade majors mid-flight.
 
@@ -140,24 +140,24 @@ Add the MIT packages as **direct dependencies of each workspace that imports the
 
 ### 4.2 Reuse — MIT third-party
 
-| Library | Licence | Use |
-| --- | --- | --- |
-| TipTap 3 / ProseMirror (`@tiptap/core`, `@tiptap/react`, `@tiptap/starter-kit`, extensions) | MIT | Render and edit `TLRichText` (TipTap JSON) |
-| Radix UI (`radix-ui`) | MIT | Menus, dropdowns, dialogs, tooltips, sliders |
-| `rbush` | MIT | Viewport culling / spatial index |
-| `classnames` | MIT | UI class composition |
-| `react-intl` (optional) | MIT | Only if we need tldraw-like number/date formatting; not required for English |
-| IBM Plex / Shantell Sans | OFL 1.1 | Self-hosted fonts, with notices |
+| Library                                                                                     | Licence | Use                                                                          |
+| ------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------- |
+| TipTap 3 / ProseMirror (`@tiptap/core`, `@tiptap/react`, `@tiptap/starter-kit`, extensions) | MIT     | Render and edit `TLRichText` (TipTap JSON)                                   |
+| Radix UI (`radix-ui`)                                                                       | MIT     | Menus, dropdowns, dialogs, tooltips, sliders                                 |
+| `rbush`                                                                                     | MIT     | Viewport culling / spatial index                                             |
+| `classnames`                                                                                | MIT     | UI class composition                                                         |
+| `react-intl` (optional)                                                                     | MIT     | Only if we need tldraw-like number/date formatting; not required for English |
+| IBM Plex / Shantell Sans                                                                    | OFL 1.1 | Self-hosted fonts, with notices                                              |
 
 ### 4.3 Replace — tldraw-licensed
 
-| Package | Why |
-| --- | --- |
-| `tldraw` | UI chrome, shape utils, tools, CSS, rich-text UI, assets/watermark |
-| `@tldraw/editor` | `Editor`, camera, `ShapeUtil`, geometry, bindings, text manager, history, clipboard, export |
-| `@tldraw/sync` | WebSocket client/store sync |
-| `@tldraw/sync-core` | Room, SQLite storage, protocol |
-| `@tldraw/driver` | Not used by the product; remove with the rest |
+| Package             | Why                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `tldraw`            | UI chrome, shape utils, tools, CSS, rich-text UI, assets/watermark                          |
+| `@tldraw/editor`    | `Editor`, camera, `ShapeUtil`, geometry, bindings, text manager, history, clipboard, export |
+| `@tldraw/sync`      | WebSocket client/store sync                                                                 |
+| `@tldraw/sync-core` | Room, SQLite storage, protocol                                                              |
+| `@tldraw/driver`    | Not used by the product; remove with the rest                                               |
 
 **Rule:** no `tldraw` source, CSS, SVG icons, translation JSON, font files renamed by tldraw, or other assets are copied into the new code. The reference is run only to observe behaviour and measure computed styles; the implementation is original. See §10.
 
@@ -265,11 +265,11 @@ The fixture scene and state are stored as JSON + a Playwright driver script, so 
 
 For every fixture, compare the new screenshot to the reference:
 
-| Fixture class | Pixel gate | Structure gate |
-| --- | --- | --- |
-| Chrome / static shapes / menus | ≤ 0.10% differing pixels (AA-aware) | SSIM ≥ 0.998; every measured rect within 0.5 px; colours exact |
-| Text-heavy (notes, text, labels) | ≤ 0.25% differing pixels | SSIM ≥ 0.995; line breaks and text boxes within 1 px |
-| Overlays / cursors / badges | ≤ 0.15% differing pixels | SSIM ≥ 0.995; no diff cluster > 2 px radius |
+| Fixture class                    | Pixel gate                          | Structure gate                                                 |
+| -------------------------------- | ----------------------------------- | -------------------------------------------------------------- |
+| Chrome / static shapes / menus   | ≤ 0.10% differing pixels (AA-aware) | SSIM ≥ 0.998; every measured rect within 0.5 px; colours exact |
+| Text-heavy (notes, text, labels) | ≤ 0.25% differing pixels            | SSIM ≥ 0.995; line breaks and text boxes within 1 px           |
+| Overlays / cursors / badges      | ≤ 0.15% differing pixels            | SSIM ≥ 0.995; no diff cluster > 2 px radius                    |
 
 - Use `pixelmatch` + `ssim.js`; emit diff images and a JSON report.
 - Mask unchanged dynamic regions: the chat panel body, the tldraw watermark region in reference goldens, video frames if any.
@@ -407,20 +407,20 @@ server -> client  { type: 'error', message }
 
 Estimates are person-weeks for one experienced engineer who knows the codebase; ranges are estimates, not commitments. Phases 2/3 and 4/5 can overlap with a second dev once the interfaces are stable.
 
-| Phase | Deliverable | Estimate |
-| --- | --- | ---: |
-| 0. Reference, spec and spikes | Golden harness, fixtures, measured spec, clean-room rules, go/no-go spikes | 2–3 wk |
-| 1. Headless core | Store wrapper, schema, camera math, pages, history, side effects, selection model, tool base | 2–3 wk |
-| 2. Sync and storage | SQLite format-compatible storage, room, WS protocol, assets, clock, MCP compatibility | 2–3 wk |
-| 3. Static renderer | Geometry, ShapeUtil, all existing shapes, rich-text display, camera, culling, static parity | 3–4 wk |
-| 4. Interaction core | Select/hand, hit testing, marquee, transform/resize/rotate, snapping, text editing, undo, keyboard, context menu | 4–5 wk |
-| 5. Arrows and bindings | Straight/arc/elbow geometry, bindings, handles, arrowheads, labels, selection, creation | 3–4 wk |
-| 6. Full tool and shape set | Draw/eraser, line, highlight, laser, frame, extra geo styles, style application, rich-text commands | 3–4 wk |
-| 7. UI chrome | Toolbar/overflow/tool lock, style panel, menus/dialogs, zoom/help, quick actions, pages, toasts, responsive, dark mode | 4–5 wk |
-| 8. Duet custom features | Marks, Ask badge, regions, replies, media cards, badges, pill, chat/theme integration, context push, session | 2 wk |
-| 9. Parity audit and cutover | Full visual/interaction/perf/a11y runs, fixes, data round-trip, dependency removal, docs | 3 wk |
-| **Total (solo)** | | **28–36 wk** |
-| **With 2–3 devs** | Parallel tracks after Phase 1 | **14–20 wk** |
+| Phase                         | Deliverable                                                                                                            |     Estimate |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -----------: |
+| 0. Reference, spec and spikes | Golden harness, fixtures, measured spec, clean-room rules, go/no-go spikes                                             |       2–3 wk |
+| 1. Headless core              | Store wrapper, schema, camera math, pages, history, side effects, selection model, tool base                           |       2–3 wk |
+| 2. Sync and storage           | SQLite format-compatible storage, room, WS protocol, assets, clock, MCP compatibility                                  |       2–3 wk |
+| 3. Static renderer            | Geometry, ShapeUtil, all existing shapes, rich-text display, camera, culling, static parity                            |       3–4 wk |
+| 4. Interaction core           | Select/hand, hit testing, marquee, transform/resize/rotate, snapping, text editing, undo, keyboard, context menu       |       4–5 wk |
+| 5. Arrows and bindings        | Straight/arc/elbow geometry, bindings, handles, arrowheads, labels, selection, creation                                |       3–4 wk |
+| 6. Full tool and shape set    | Draw/eraser, line, highlight, laser, frame, extra geo styles, style application, rich-text commands                    |       3–4 wk |
+| 7. UI chrome                  | Toolbar/overflow/tool lock, style panel, menus/dialogs, zoom/help, quick actions, pages, toasts, responsive, dark mode |       4–5 wk |
+| 8. Duet custom features       | Marks, Ask badge, regions, replies, media cards, badges, pill, chat/theme integration, context push, session           |         2 wk |
+| 9. Parity audit and cutover   | Full visual/interaction/perf/a11y runs, fixes, data round-trip, dependency removal, docs                               |         3 wk |
+| **Total (solo)**              |                                                                                                                        | **28–36 wk** |
+| **With 2–3 devs**             | Parallel tracks after Phase 1                                                                                          | **14–20 wk** |
 
 > If that is too much, the honest alternative is to keep tldraw and buy a licence; the plan exists because the decision is to own the engine. The decision gate after Phase 0 can still change the answer.
 
@@ -610,19 +610,19 @@ The goal is visual continuity for existing users, not passing the app off as tld
 
 ## 11. Risks and mitigations
 
-| Risk | Likelihood | Impact | Mitigation |
-| --- | --- | --- | --- |
-| Full parity is larger than estimated | High | High | Freeze scope; phase gates; spikes before commitment; cut a reduced "product surface" only with explicit approval |
-| Arrow elbow routing/bindings never match | Medium | High | Dedicated spike + Phase 5; fixture matrix; budget 3–4 weeks; if it fails, revisit the decision gate |
-| Text/IME/line-break mismatch | Medium | High | Same OFL fonts; TipTap; DOM measurer; fixtures at 100/200%; IME test matrix |
-| Selection/transform edge cases (rotation, nested frames, snapping) | High | Medium | Property-based geometry tests + interaction fixtures; port behaviour from reference, not assumptions |
-| Visual diff flakiness | Medium | Medium | Deterministic harness; reference-vs-reference check; masks; manual review; per-fixture thresholds |
-| Performance regression | Medium | High | Culling, memoisation, per-shape subscriptions; benchmark against reference from Phase 0 |
-| Data loss/corruption | Low | Critical | Backup on open; format-compatible storage; validate before write; round-trip tests; rollback |
-| Licensing mistake | Medium | High | Allowed/denied lists; CI checks; provenance; clean-room review; legal review before commercial release |
-| Hidden tldraw features used by users | Medium | Medium | Reachability audit in Phase 0; parity exceptions; log real usage from the reference app |
-| Maintenance burden after cutover | High | Medium | Keep the engine modular; document algorithms; tests; resist feature creep |
-| Schedule slips silently | Medium | High | Weekly parity report; phase exit criteria; no phase starts before the previous gate |
+| Risk                                                               | Likelihood | Impact   | Mitigation                                                                                                       |
+| ------------------------------------------------------------------ | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Full parity is larger than estimated                               | High       | High     | Freeze scope; phase gates; spikes before commitment; cut a reduced "product surface" only with explicit approval |
+| Arrow elbow routing/bindings never match                           | Medium     | High     | Dedicated spike + Phase 5; fixture matrix; budget 3–4 weeks; if it fails, revisit the decision gate              |
+| Text/IME/line-break mismatch                                       | Medium     | High     | Same OFL fonts; TipTap; DOM measurer; fixtures at 100/200%; IME test matrix                                      |
+| Selection/transform edge cases (rotation, nested frames, snapping) | High       | Medium   | Property-based geometry tests + interaction fixtures; port behaviour from reference, not assumptions             |
+| Visual diff flakiness                                              | Medium     | Medium   | Deterministic harness; reference-vs-reference check; masks; manual review; per-fixture thresholds                |
+| Performance regression                                             | Medium     | High     | Culling, memoisation, per-shape subscriptions; benchmark against reference from Phase 0                          |
+| Data loss/corruption                                               | Low        | Critical | Backup on open; format-compatible storage; validate before write; round-trip tests; rollback                     |
+| Licensing mistake                                                  | Medium     | High     | Allowed/denied lists; CI checks; provenance; clean-room review; legal review before commercial release           |
+| Hidden tldraw features used by users                               | Medium     | Medium   | Reachability audit in Phase 0; parity exceptions; log real usage from the reference app                          |
+| Maintenance burden after cutover                                   | High       | Medium   | Keep the engine modular; document algorithms; tests; resist feature creep                                        |
+| Schedule slips silently                                            | Medium     | High     | Weekly parity report; phase exit criteria; no phase starts before the previous gate                              |
 
 ---
 
@@ -641,20 +641,20 @@ The goal is visual continuity for existing users, not passing the app off as tld
 
 ## 13. Open decisions (defaults proposed)
 
-| Decision | Default | Why |
-| --- | --- | --- |
-| Scope of UI parity | **Full default toolbar/menus** | "Exactly the same" includes the tools and chrome users can see |
-| Browser target | **Chromium desktop P0**; Firefox/WebKit P1 | Pixel parity needs one deterministic target first |
-| Mobile/tablet | P1 after cutover | The product is desktop-first today |
-| Language/i18n | English only; add to exceptions | Full translations are a separate project |
-| Export/bookmark/embed | Include only if reachable in Phase 0 audit | Avoid dead UI, avoid scope creep |
-| Icons | **Redraw original SVGs** | Clean-room; no tldraw sprite |
-| Goldens in repo | Yes | Reviewable, deterministic; small PNGs |
-| Reference app in the final repo | No | Avoid shipping tldraw; keep a throwaway checkout/branch |
-| Cutover style | Branch + parity gate, then merge | Safer than a runtime feature flag with two engines |
-| Keep `@tldraw/*` dev dependency for goldens | No | Goldens are committed images; the reference is a separate checkout |
-| Engine location | `web/src/engine` + `server/src/storage` | Lazy: no new workspace package |
-| Tests | Vitest + Playwright (dev-only) | Standard for Vite/React; no production cost |
+| Decision                                    | Default                                    | Why                                                                |
+| ------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| Scope of UI parity                          | **Full default toolbar/menus**             | "Exactly the same" includes the tools and chrome users can see     |
+| Browser target                              | **Chromium desktop P0**; Firefox/WebKit P1 | Pixel parity needs one deterministic target first                  |
+| Mobile/tablet                               | P1 after cutover                           | The product is desktop-first today                                 |
+| Language/i18n                               | English only; add to exceptions            | Full translations are a separate project                           |
+| Export/bookmark/embed                       | Include only if reachable in Phase 0 audit | Avoid dead UI, avoid scope creep                                   |
+| Icons                                       | **Redraw original SVGs**                   | Clean-room; no tldraw sprite                                       |
+| Goldens in repo                             | Yes                                        | Reviewable, deterministic; small PNGs                              |
+| Reference app in the final repo             | No                                         | Avoid shipping tldraw; keep a throwaway checkout/branch            |
+| Cutover style                               | Branch + parity gate, then merge           | Safer than a runtime feature flag with two engines                 |
+| Keep `@tldraw/*` dev dependency for goldens | No                                         | Goldens are committed images; the reference is a separate checkout |
+| Engine location                             | `web/src/engine` + `server/src/storage`    | Lazy: no new workspace package                                     |
+| Tests                                       | Vitest + Playwright (dev-only)             | Standard for Vite/React; no production cost                        |
 
 ---
 
@@ -705,22 +705,22 @@ Phase 0 records the exact reachable set; anything not reachable is an explicit e
 
 ## Appendix D — File port map
 
-| Current | New |
-| --- | --- |
-| `web/src/App.tsx` | `web/src/App.tsx` + `engine/Canvas.tsx` + `engine/ui` composition |
-| `web/src/marks.ts` | `web/src/engine/features/marks.ts` (same logic, new imports, own `Box`) |
-| `web/src/markAssist.tsx` | `engine/features/markAssist.tsx` + `engine/ui` menu primitives |
-| `web/src/MarkTool.ts` | `engine/tools/mark.ts` |
-| `web/src/mediaCard.tsx` | `engine/shapes/mediaCard.tsx` (ShapeUtil port) |
-| `web/src/AgentBadges.tsx` | `engine/overlays/AgentBadges.tsx` |
-| `web/src/pushContext.ts` | `engine/features/pushContext.ts` |
-| `web/src/chat/*` | unchanged; theme source updated |
-| `server/src/room.ts` | thin re-export of `server/src/storage/room.ts` (existing imports stay stable) |
-| `server/src/shapes.ts` | one type import changed (`TLSyncStorageTransaction` from the new storage); logic unchanged |
-| `server/src/mcp.ts` | unchanged |
-| `server/src/mediaCard.ts` | unchanged; add a test comparing web/server prop schemas |
-| `server/src/layout.ts` | unchanged |
-| `tldraw/tldraw.css` import | removed; own `engine/ui/ui.css` + tokens |
+| Current                    | New                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `web/src/App.tsx`          | `web/src/App.tsx` + `engine/Canvas.tsx` + `engine/ui` composition                          |
+| `web/src/marks.ts`         | `web/src/engine/features/marks.ts` (same logic, new imports, own `Box`)                    |
+| `web/src/markAssist.tsx`   | `engine/features/markAssist.tsx` + `engine/ui` menu primitives                             |
+| `web/src/MarkTool.ts`      | `engine/tools/mark.ts`                                                                     |
+| `web/src/mediaCard.tsx`    | `engine/shapes/mediaCard.tsx` (ShapeUtil port)                                             |
+| `web/src/AgentBadges.tsx`  | `engine/overlays/AgentBadges.tsx`                                                          |
+| `web/src/pushContext.ts`   | `engine/features/pushContext.ts`                                                           |
+| `web/src/chat/*`           | unchanged; theme source updated                                                            |
+| `server/src/room.ts`       | thin re-export of `server/src/storage/room.ts` (existing imports stay stable)              |
+| `server/src/shapes.ts`     | one type import changed (`TLSyncStorageTransaction` from the new storage); logic unchanged |
+| `server/src/mcp.ts`        | unchanged                                                                                  |
+| `server/src/mediaCard.ts`  | unchanged; add a test comparing web/server prop schemas                                    |
+| `server/src/layout.ts`     | unchanged                                                                                  |
+| `tldraw/tldraw.css` import | removed; own `engine/ui/ui.css` + tokens                                                   |
 
 ## Appendix E — Research notes / evidence
 

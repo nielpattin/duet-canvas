@@ -5,15 +5,15 @@ large but ordinary engineering with measured references.
 
 ## Evidence
 
-| Question | Evidence | Result |
-|---|---|---|
+| Question                             | Evidence                                                                | Result                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Can the existing database be opened? | `server/src/storage/storage.test.ts`, `server/scripts/storage-spike.ts` | **PASS** — real DB, 507 docs, 832 tombstones, clock preserved, write/delete round-trip |
-| Does the new schema match? | `web/test/engine/schema.test.ts` | **PASS** — web and server serialize identically |
-| Do real records render? | `parity/SPIKE_RENDER.md`, `parity/spikes/render-spike.png` | **STRUCTURE PASS, STYLE GAP** — 22.2% pixels over 16 delta |
-| Is text display/editing reachable? | `parity/SPIKE_TEXT.md`, `parity/spikes/text-proof.json` | **PASS** — HTML display + TipTap ProseMirror, exact metrics measured |
-| Are bound/elbow arrows reachable? | `parity/SPIKE_ARROW.md`, `parity/spikes/arrow-dom.json` | **PASS** — terminal gap, chevron and rounded route measured |
-| Is undo/transactions wired? | `web/test/engine/editor.test.ts`, `history.test.ts` | **PASS** — 28 engine tests |
-| Are the licenses clean? | `LICENSES.md` | **PASS** — runtime set is MIT; reference tldraw is dev-only |
+| Does the new schema match?           | `web/test/engine/schema.test.ts`                                        | **PASS** — web and server serialize identically                                        |
+| Do real records render?              | `parity/SPIKE_RENDER.md`, `parity/spikes/render-spike.png`              | **STRUCTURE PASS, STYLE GAP** — 22.2% pixels over 16 delta                             |
+| Is text display/editing reachable?   | `parity/SPIKE_TEXT.md`, `parity/spikes/text-proof.json`                 | **PASS** — HTML display + TipTap ProseMirror, exact metrics measured                   |
+| Are bound/elbow arrows reachable?    | `parity/SPIKE_ARROW.md`, `parity/spikes/arrow-dom.json`                 | **PASS** — terminal gap, chevron and rounded route measured                            |
+| Is undo/transactions wired?          | `web/test/engine/editor.test.ts`, `history.test.ts`                     | **PASS** — 28 engine tests                                                             |
+| Are the licenses clean?              | `LICENSES.md`                                                           | **PASS** — runtime set is MIT; reference tldraw is dev-only                            |
 
 The renderer gap is real but localized: semi-fill alpha, text metrics, grid phase,
 arrow styling/elbow route, note paper treatment. It is a style-and-geometry
@@ -55,14 +55,14 @@ pass, not a missing capability.
 
 ## Risk register
 
-| Risk | Why | Mitigation |
-|---|---|---|
-| Visual style drift | Text, roughness, grid phase, fills | Pixel gates per fixture; measured DOM constants; tune in the renderer phase |
-| Elbow arrow routing | Obstacle avoidance and rounded corners | Route in engine geometry with the measured 13.5 px terminal gap and 7 px corners; matrix fixtures |
-| Interaction correctness | Transform, rotate, snapping, undo grouping | Model-state assertions in Playwright, not only pixels |
-| Sync and undo races | Optimistic puts, acks, reconnect | Server-owned clock; explicit transaction diff; room tests with two clients |
-| Text measurement/IME | Wrapping and caret in ProseMirror | TipTap + measured styles; composition test in P1 |
-| Performance | Large pages, culling, rich text | Cull by viewport, memoize text; measure in Phase 9 |
+| Risk                    | Why                                        | Mitigation                                                                                        |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Visual style drift      | Text, roughness, grid phase, fills         | Pixel gates per fixture; measured DOM constants; tune in the renderer phase                       |
+| Elbow arrow routing     | Obstacle avoidance and rounded corners     | Route in engine geometry with the measured 13.5 px terminal gap and 7 px corners; matrix fixtures |
+| Interaction correctness | Transform, rotate, snapping, undo grouping | Model-state assertions in Playwright, not only pixels                                             |
+| Sync and undo races     | Optimistic puts, acks, reconnect           | Server-owned clock; explicit transaction diff; room tests with two clients                        |
+| Text measurement/IME    | Wrapping and caret in ProseMirror          | TipTap + measured styles; composition test in P1                                                  |
+| Performance             | Large pages, culling, rich text            | Cull by viewport, memoize text; measure in Phase 9                                                |
 
 ## Gate decision
 

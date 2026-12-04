@@ -2,18 +2,22 @@
   "name": "duet_canvas",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "bin": {
     "cduet": "bin/cduet.mjs"
   },
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "type": "module",
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
-    "build": "pnpm -r build",
-    "start": "pnpm --filter server start",
-    "typecheck": "pnpm -r typecheck",
-    "test:agents": "pnpm --filter server test:agents",
-    "test:engine": "pnpm --filter web test:engine",
-    "typecheck:engine": "pnpm --filter web typecheck:engine",
+    "dev": "vp run -F web -F server --parallel dev",
+    "build": "vp run -F web -F server build",
+    "start": "vp run -F server start",
+    "typecheck": "vp run -F web -F server typecheck",
+    "test:agents": "vp run -F server test:agents",
+    "test:engine": "vp run -F web test:engine",
+    "typecheck:engine": "vp run -F web typecheck:engine",
     "typecheck:parity": "tsc -p parity/tsconfig.json",
     "parity:seed": "node parity/seed.ts",
     "parity:arrows": "node parity/inspect-arrows.ts",
@@ -22,10 +26,22 @@
     "test:visual:update": "node parity/seed.ts && playwright test -c parity/playwright.config.ts --update-snapshots",
     "test:render": "playwright test -c parity/engine.playwright.config.ts"
   },
-  "packageManager": "pnpm@12.18.0",
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "^24.19.2",
-    "typescript": "7.0.2"
-  }
+    "typescript": "7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "overrides": {
+    "vite": "catalog:"
+  },
+  "packageManager": "bun@1.4.5",
+  "catalog": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0"
+  },
+  "trustedDependencies": [
+    "esbuild"
+  ]
 }

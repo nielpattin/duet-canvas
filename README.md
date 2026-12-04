@@ -110,7 +110,7 @@ Tools: `get_context`, `get_canvas` (one page at a time), `get_changes`, `list_ma
 `add_text_block`, `create_page`, `create_shapes`, `update_shapes`, `delete_shapes`, `view_image`, `add_media`.
 
 `add_media` takes PNG, JPEG, GIF, WebP, MP4 or WebM from a local `path`, a `url` (the server downloads it) or `base64`.
-Sample files to try it with are in `examples/media/`. Only images can be *viewed* by the agent (`view_image`).
+Sample files to try it with are in `examples/media/`. Only images can be _viewed_ by the agent (`view_image`).
 
 **Seeing the canvas:** the agent works from data only. `get_canvas` returns types, positions, sizes, text, colors and arrow bindings, so no browser tab is needed for the agent to work.
 

@@ -1,31 +1,31 @@
 html,
 body,
 #root {
-	margin: 0;
-	height: 100%;
-	overflow: hidden;
-	background: #f9fafb;
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #f9fafb;
 }
 
 .spike {
-	position: relative;
-	width: 100vw;
-	height: 100vh;
-	overflow: hidden;
-	background-color: #f9fafb;
-	background-image: radial-gradient(circle, #e1e2e3 0.7px, transparent 0.8px);
-	background-size: 10px 10px;
-	background-position: 0 0;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #f9fafb;
+  background-image: radial-gradient(circle, #e1e2e3 0.7px, transparent 0.8px);
+  background-size: 10px 10px;
+  background-position: 0 0;
 }
 
 .spike svg {
-	position: absolute;
-	inset: 0;
-	display: block;
+  position: absolute;
+  inset: 0;
+  display: block;
 }
 
 .spike text {
-	font-family: 'Shantell Sans', cursive;
-	font-weight: 500;
-	letter-spacing: 0;
+  font-family: "Shantell Sans", cursive;
+  font-weight: 500;
+  letter-spacing: 0;
 }

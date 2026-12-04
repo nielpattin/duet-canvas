@@ -1,32 +1,33 @@
-import { readFileSync } from 'node:fs'
-import { basename } from 'node:path'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { z } from 'zod'
-import { room } from './room.ts'
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { room } from "./room.ts";
 import {
-	addMedia,
-	addTextBlock,
-	changesSince,
-	contentBounds,
-	createPage,
-	currentClock,
-	createShapes,
-	deleteShapes,
-	describeShapes,
-	listMarks,
-	listPages,
-	pageCounts,
-	readImage,
-	replyToMark,
-	resolveMark,
-	resolvePageId,
-	ShapeInput,
-	ShapePatch,
-	updateShapes,
-} from './shapes.ts'
-import { getUiContext } from './uiContext.ts'
+  addMedia,
+  addTextBlock,
+  changesSince,
+  contentBounds,
+  createPage,
+  currentClock,
+  createShapes,
+  deleteShapes,
+  describeShapes,
+  listMarks,
+  listPages,
+  pageCounts,
+  readImage,
+  replyToMark,
+  resolveMark,
+  resolvePageId,
+  ShapeInput,
+  ShapePatch,
+  updateShapes,
+} from "./shapes.ts";
+import { getUiContext } from "./uiContext.ts";
 
-const instructionsFor = (origin: string) => `
+const instructionsFor = (origin: string) =>
+  `
 This server is a shared infinite whiteboard (a tldraw canvas) that the user has open in their browser. You and the
 user both draw on it. It is saved on the server, so you can read and edit it even when the browser is closed.
 Coordinates are page pixels, x grows right, y grows down. Shape ids look like "shape:abc".
@@ -70,292 +71,323 @@ LAYOUT
   gaps between things.
 - get_canvas returns every shape's bounds plus contentBounds, so you can plan where things go. Keep related things
   close, and do not move the user's shapes unless asked.
-`.trim()
+`.trim();
 
 // Every JSON result carries the canvas version and the open-mark count, so the agent can notice that
 // the user changed something (or left a new message) between two calls without polling.
 const json = (value: unknown, nag = true) => {
-	const body = value && typeof value === 'object' && !Array.isArray(value) ? value : { result: value }
-	const open = listMarks('open').length
-	const canvas = { clock: currentClock(), openMarks: open }
-	// A plain sentence is harder to overlook than a counter: the agent only learns of new marks when it looks.
-	const notice = nag && open > 0 ? { notice: `The user has ${open} open mark${open === 1 ? '' : 's'} waiting for you. Call list_marks and answer ${open === 1 ? 'it' : 'them'}.` } : {}
-	return { content: [{ type: 'text' as const, text: JSON.stringify({ ...body, ...notice, canvas }, null, 2) }] }
-}
+  const body =
+    value && typeof value === "object" && !Array.isArray(value) ? value : { result: value };
+  const open = listMarks("open").length;
+  const canvas = { clock: currentClock(), openMarks: open };
+  // A plain sentence is harder to overlook than a counter: the agent only learns of new marks when it looks.
+  const notice =
+    nag && open > 0
+      ? {
+          notice: `The user has ${open} open mark${open === 1 ? "" : "s"} waiting for you. Call list_marks and answer ${open === 1 ? "it" : "them"}.`,
+        }
+      : {};
+  return {
+    content: [
+      { type: "text" as const, text: JSON.stringify({ ...body, ...notice, canvas }, null, 2) },
+    ],
+  };
+};
 const failure = (e: unknown) => ({
-	isError: true,
-	content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }],
-})
+  isError: true,
+  content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }],
+});
 
 // Wraps a tool body so thrown errors become MCP tool errors instead of protocol errors.
 // `nag: false` for tools that already deal with marks, where "call list_marks" would be noise.
 async function guard(fn: () => unknown, nag = true) {
-	try {
-		return json(fn(), nag)
-	} catch (e) {
-		return failure(e)
-	}
+  try {
+    return json(fn(), nag);
+  } catch (e) {
+    return failure(e);
+  }
 }
 
-const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 
 async function download(url: string): Promise<Buffer> {
-	if (!/^https?:/i.test(url)) throw new Error('Only http(s) URLs can be downloaded')
-	const res = await fetch(url, { signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'Mozilla/5.0 duet_canvas' } })
-	if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`)
-	const declared = Number(res.headers.get('content-length') ?? 0)
-	if (declared > MAX_DOWNLOAD_BYTES) throw new Error(`File is ${(declared / 1048576).toFixed(0)} MB, over the 100 MB limit`)
-	const data = Buffer.from(await res.arrayBuffer())
-	if (data.length > MAX_DOWNLOAD_BYTES) throw new Error('File is over the 100 MB limit')
-	return data
+  if (!/^https?:/i.test(url)) throw new Error("Only http(s) URLs can be downloaded");
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(60_000),
+    headers: { "User-Agent": "Mozilla/5.0 duet_canvas" },
+  });
+  if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > MAX_DOWNLOAD_BYTES)
+    throw new Error(`File is ${(declared / 1048576).toFixed(0)} MB, over the 100 MB limit`);
+  const data = Buffer.from(await res.arrayBuffer());
+  if (data.length > MAX_DOWNLOAD_BYTES) throw new Error("File is over the 100 MB limit");
+  return data;
 }
 
 function intersects(
-	s: { x?: unknown; y?: unknown; w?: unknown; h?: unknown },
-	v: { x: number; y: number; w: number; h: number }
+  s: { x?: unknown; y?: unknown; w?: unknown; h?: unknown },
+  v: { x: number; y: number; w: number; h: number },
 ) {
-	const x = Number(s.x)
-	const y = Number(s.y)
-	const w = Number(s.w ?? 0)
-	const h = Number(s.h ?? 0)
-	return x + w >= v.x && x <= v.x + v.w && y + h >= v.y && y <= v.y + v.h
+  const x = Number(s.x);
+  const y = Number(s.y);
+  const w = Number(s.w ?? 0);
+  const h = Number(s.h ?? 0);
+  return x + w >= v.x && x <= v.x + v.w && y + h >= v.y && y <= v.y + v.h;
 }
 
 // Stateless: a fresh server per request. All state lives in the room, not in MCP sessions.
 export function buildMcpServer(origin: string) {
-	const server = new McpServer({ name: 'duet_canvas', version: '0.4.0' }, { instructions: instructionsFor(origin) })
+  const server = new McpServer(
+    { name: "duet_canvas", version: "0.4.0" },
+    { instructions: instructionsFor(origin) },
+  );
 
-	server.registerTool(
-		'get_context',
-		{
-			description:
-				'What the user is looking at and talking about: selected shapes, viewport, current page and a short list of open marks (id, text, targetIds; use list_marks for the full target shapes). ' +
-				'Call this first when the user says "this", "that", "here" or "the selected one". ' +
-				'Works with the browser closed, returning the last known state (see tabOpen / updatedAt).',
-		},
-		() =>
-			guard(() => {
-				const tabOpen = room.getNumActiveSessions() > 0
-				const ui = getUiContext()
-				const openMarks = listMarks('open').map((m: Record<string, unknown>) => ({
-					id: m.id,
-					text: m.text,
-					pageName: m.pageName,
-					targetIds: (m.targets as { id: unknown }[]).map((t) => t.id),
-				}))
-				if (!ui) return { tabOpen, openMarks, note: 'The user has not opened the canvas yet.' }
-				return {
-					tabOpen,
-					updatedAt: ui.updatedAt ? new Date(ui.updatedAt).toISOString() : null,
-					currentPage: listPages().find((p) => p.id === ui.currentPageId) ?? { id: ui.currentPageId },
-					viewport: ui.viewport,
-					selection: describeShapes(ui.selectedShapeIds),
-					openMarks,
-					shapesInViewport: describeShapes(undefined, ui.currentPageId).filter((s) => intersects(s, ui.viewport)),
-				}
-			}, false)
-	)
+  server.registerTool(
+    "get_context",
+    {
+      description:
+        "What the user is looking at and talking about: selected shapes, viewport, current page and a short list of open marks (id, text, targetIds; use list_marks for the full target shapes). " +
+        'Call this first when the user says "this", "that", "here" or "the selected one". ' +
+        "Works with the browser closed, returning the last known state (see tabOpen / updatedAt).",
+    },
+    () =>
+      guard(() => {
+        const tabOpen = room.getNumActiveSessions() > 0;
+        const ui = getUiContext();
+        const openMarks = listMarks("open").map((m: Record<string, unknown>) => ({
+          id: m.id,
+          text: m.text,
+          pageName: m.pageName,
+          targetIds: (m.targets as { id: unknown }[]).map((t) => t.id),
+        }));
+        if (!ui) return { tabOpen, openMarks, note: "The user has not opened the canvas yet." };
+        return {
+          tabOpen,
+          updatedAt: ui.updatedAt ? new Date(ui.updatedAt).toISOString() : null,
+          currentPage: listPages().find((p) => p.id === ui.currentPageId) ?? {
+            id: ui.currentPageId,
+          },
+          viewport: ui.viewport,
+          selection: describeShapes(ui.selectedShapeIds),
+          openMarks,
+          shapesInViewport: describeShapes(undefined, ui.currentPageId).filter((s) =>
+            intersects(s, ui.viewport),
+          ),
+        };
+      }, false),
+  );
 
-	server.registerTool(
-		'get_canvas',
-		{
-			description:
-				'Read the shapes of ONE page: id, type, x, y, w, h, text, color, ' +
-				'author (agent|user), kind, and arrow from/to. `pages` lists every page with its shape count. Image shapes are listed but not ' +
-				'shown; use view_image. contentBounds is the box around the shapes returned.',
-			inputSchema: { pageId: z.string().optional().describe('Page id like "page:page". Defaults to the page the user is on.') },
-		},
-		({ pageId }) =>
-			guard(() => {
-				const scope = resolvePageId(pageId)
-				const counts = pageCounts()
-				return {
-					pageId: scope,
-					pages: listPages().map((p) => ({ ...p, shapes: counts[p.id] ?? 0 })),
-					contentBounds: contentBounds(scope),
-					shapes: describeShapes(undefined, scope),
-				}
-			})
-	)
+  server.registerTool(
+    "get_canvas",
+    {
+      description:
+        "Read the shapes of ONE page: id, type, x, y, w, h, text, color, " +
+        "author (agent|user), kind, and arrow from/to. `pages` lists every page with its shape count. Image shapes are listed but not " +
+        "shown; use view_image. contentBounds is the box around the shapes returned.",
+      inputSchema: {
+        pageId: z
+          .string()
+          .optional()
+          .describe('Page id like "page:page". Defaults to the page the user is on.'),
+      },
+    },
+    ({ pageId }) =>
+      guard(() => {
+        const scope = resolvePageId(pageId);
+        const counts = pageCounts();
+        return {
+          pageId: scope,
+          pages: listPages().map((p) => ({ ...p, shapes: counts[p.id] ?? 0 })),
+          contentBounds: contentBounds(scope),
+          shapes: describeShapes(undefined, scope),
+        };
+      }),
+  );
 
-	server.registerTool(
-		'list_marks',
-		{
-			description:
-				'The user\'s marks (their messages to you), each with its text, status and the full description of every shape it targets. ' +
-				'Defaults to open ones. Empty drafts the user has not written yet are skipped.',
-			inputSchema: { status: z.enum(['open', 'answered', 'all']).optional().describe('Default "open"') },
-		},
-		({ status }) => guard(() => ({ marks: listMarks(status ?? 'open') }), false)
-	)
+  server.registerTool(
+    "list_marks",
+    {
+      description:
+        "The user's marks (their messages to you), each with its text, status and the full description of every shape it targets. " +
+        "Defaults to open ones. Empty drafts the user has not written yet are skipped.",
+      inputSchema: {
+        status: z.enum(["open", "answered", "all"]).optional().describe('Default "open"'),
+      },
+    },
+    ({ status }) => guard(() => ({ marks: listMarks(status ?? "open") }), false),
+  );
 
-	server.registerTool(
-		'reply_to_mark',
-		{
-			description:
-				'Answer a mark: writes your reply as a violet agent block next to it (auto-placed, linked by an arrow) ' +
-				'and marks the mark answered. The user can mark your reply to continue the conversation.',
-			inputSchema: { markId: z.string(), text: z.string().min(1) },
-		},
-		({ markId, text }) => guard(() => replyToMark(markId, text), false)
-	)
+  server.registerTool(
+    "reply_to_mark",
+    {
+      description:
+        "Answer a mark: writes your reply as a violet agent block next to it (auto-placed, linked by an arrow) " +
+        "and marks the mark answered. The user can mark your reply to continue the conversation.",
+      inputSchema: { markId: z.string(), text: z.string().min(1) },
+    },
+    ({ markId, text }) => guard(() => replyToMark(markId, text), false),
+  );
 
-	server.registerTool(
-		'resolve_mark',
-		{
-			description: 'Mark a mark answered without writing a reply (you handled it by changing the canvas).',
-			inputSchema: { markId: z.string() },
-		},
-		({ markId }) => guard(() => ({ resolved: resolveMark(markId) }), false)
-	)
+  server.registerTool(
+    "resolve_mark",
+    {
+      description:
+        "Mark a mark answered without writing a reply (you handled it by changing the canvas).",
+      inputSchema: { markId: z.string() },
+    },
+    ({ markId }) => guard(() => ({ resolved: resolveMark(markId) }), false),
+  );
 
-	server.registerTool(
-		'add_text_block',
-		{
-			description:
-				'Write prose on the canvas as the agent (violet block, recognisably yours). Auto-placed in free space. ' +
-				'Use `near` to put it beside a shape and link it with an arrow. For answering a mark use reply_to_mark instead.',
-			inputSchema: {
-				text: z.string().min(1),
-				near: z.string().optional().describe('Shape id to sit beside and link to'),
-				w: z.number().optional().describe('Width, default 360'),
-				pageId: z.string().optional().describe('Defaults to the page the user is on'),
-				x: z.number().optional(),
-				y: z.number().optional(),
-			},
-		},
-		(args) => guard(() => addTextBlock(args))
-	)
+  server.registerTool(
+    "add_text_block",
+    {
+      description:
+        "Write prose on the canvas as the agent (violet block, recognisably yours). Auto-placed in free space. " +
+        "Use `near` to put it beside a shape and link it with an arrow. For answering a mark use reply_to_mark instead.",
+      inputSchema: {
+        text: z.string().min(1),
+        near: z.string().optional().describe("Shape id to sit beside and link to"),
+        w: z.number().optional().describe("Width, default 360"),
+        pageId: z.string().optional().describe("Defaults to the page the user is on"),
+        x: z.number().optional(),
+        y: z.number().optional(),
+      },
+    },
+    (args) => guard(() => addTextBlock(args)),
+  );
 
-	server.registerTool(
-		'create_page',
-		{
-			description:
-				'Add a new page (tab) to the canvas, e.g. for a large diagram that would crowd the user\'s current page. ' +
-				'Then pass its id as pageId to create_shapes, add_text_block or add_media.',
-			inputSchema: { name: z.string().min(1).max(100) },
-		},
-		({ name }) => guard(() => createPage(name))
-	)
+  server.registerTool(
+    "create_page",
+    {
+      description:
+        "Add a new page (tab) to the canvas, e.g. for a large diagram that would crowd the user's current page. " +
+        "Then pass its id as pageId to create_shapes, add_text_block or add_media.",
+      inputSchema: { name: z.string().min(1).max(100) },
+    },
+    ({ name }) => guard(() => createPage(name)),
+  );
 
-	server.registerTool(
-		'create_shapes',
-		{
-			description:
-				'Create diagram shapes (boxes, notes, arrows...). The new ids come back in `created`. ' +
-				'Arrows bind to the shapes they join (see from/to) and follow them when moved. Omit x/y to auto-place in free space; if you give x/y for several shapes (a wireframe, a layout) they are treated as one drawing and slid together to free space if they would overlap anything, see `shifted` in the result. Geo shapes default to 160x100. ' +
-				'Shapes joined by arrows get extra room automatically. An arrow takes `text`: that is its label, drawn on the arrow, so never make a separate text shape for a label. ' +
-				'Read the returned warnings: they flag arrows that pass through other shapes or are too short to see.',
-			inputSchema: {
-				shapes: z.array(ShapeInput).min(1),
-				pageId: z.string().optional().describe('Defaults to the page the user is on'),
-			},
-		},
-		({ shapes, pageId }) =>
-			guard(() => {
-				const out = createShapes(shapes, pageId)
-				// Page-scoped, so the agent does not need a get_canvas just to learn where things ended up.
-				return {
-					page: listPages().find((p) => p.id === out.pageId),
-					created: out.created,
-					warnings: out.warnings,
-					contentBounds: contentBounds(out.pageId),
-				}
-			})
-	)
+  server.registerTool(
+    "create_shapes",
+    {
+      description:
+        "Create diagram shapes (boxes, notes, arrows...). The new ids come back in `created`. " +
+        "Arrows bind to the shapes they join (see from/to) and follow them when moved. Omit x/y to auto-place in free space; if you give x/y for several shapes (a wireframe, a layout) they are treated as one drawing and slid together to free space if they would overlap anything, see `shifted` in the result. Geo shapes default to 160x100. " +
+        "Shapes joined by arrows get extra room automatically. An arrow takes `text`: that is its label, drawn on the arrow, so never make a separate text shape for a label. " +
+        "Read the returned warnings: they flag arrows that pass through other shapes or are too short to see.",
+      inputSchema: {
+        shapes: z.array(ShapeInput).min(1),
+        pageId: z.string().optional().describe("Defaults to the page the user is on"),
+      },
+    },
+    ({ shapes, pageId }) =>
+      guard(() => {
+        const out = createShapes(shapes, pageId);
+        // Page-scoped, so the agent does not need a get_canvas just to learn where things ended up.
+        return {
+          page: listPages().find((p) => p.id === out.pageId),
+          created: out.created,
+          warnings: out.warnings,
+          contentBounds: contentBounds(out.pageId),
+        };
+      }),
+  );
 
-	server.registerTool(
-		'update_shapes',
-		{
-			description: 'Patch existing shapes by id: move, resize, change text, color or fill.',
-			inputSchema: { updates: z.array(ShapePatch).min(1) },
-		},
-		({ updates }) => guard(() => ({ updated: updateShapes(updates) }))
-	)
+  server.registerTool(
+    "update_shapes",
+    {
+      description: "Patch existing shapes by id: move, resize, change text, color or fill.",
+      inputSchema: { updates: z.array(ShapePatch).min(1) },
+    },
+    ({ updates }) => guard(() => ({ updated: updateShapes(updates) })),
+  );
 
-	server.registerTool(
-		'delete_shapes',
-		{
-			description: 'Delete shapes by id. Arrow bindings to the deleted shapes are removed too.',
-			inputSchema: { ids: z.array(z.string()).min(1) },
-		},
-		({ ids }) => guard(() => ({ deleted: deleteShapes(ids) }))
-	)
+  server.registerTool(
+    "delete_shapes",
+    {
+      description: "Delete shapes by id. Arrow bindings to the deleted shapes are removed too.",
+      inputSchema: { ids: z.array(z.string()).min(1) },
+    },
+    ({ ids }) => guard(() => ({ deleted: deleteShapes(ids) })),
+  );
 
-	server.registerTool(
-		'view_image',
-		{
-			description: 'See an image shape on the canvas. Returns the actual image.',
-			inputSchema: { shapeId: z.string().describe('Id of an image shape, e.g. "shape:abc"') },
-		},
-		({ shapeId }) => {
-			try {
-				const img = readImage(shapeId)
-				return {
-					content: [
-						{ type: 'text' as const, text: `${img.name} (${img.mimeType})` },
-						{ type: 'image' as const, data: img.base64, mimeType: img.mimeType },
-					],
-				}
-			} catch (e) {
-				return failure(e)
-			}
-		}
-	)
+  server.registerTool(
+    "view_image",
+    {
+      description: "See an image shape on the canvas. Returns the actual image.",
+      inputSchema: { shapeId: z.string().describe('Id of an image shape, e.g. "shape:abc"') },
+    },
+    ({ shapeId }) => {
+      try {
+        const img = readImage(shapeId);
+        return {
+          content: [
+            { type: "text" as const, text: `${img.name} (${img.mimeType})` },
+            { type: "image" as const, data: img.base64, mimeType: img.mimeType },
+          ],
+        };
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
 
-	server.registerTool(
-		'get_changes',
-		{
-			description:
-				'What changed on the canvas since a clock value from an earlier result (canvas.clock): shapes added or modified ' +
-				'(with author, so you can tell the user\'s edits from yours) and ids deleted. Call it before editing and after long tasks.',
-			inputSchema: { sinceClock: z.number().int().min(0).describe('canvas.clock from your previous call') },
-		},
-		({ sinceClock }) => guard(() => changesSince(sinceClock))
-	)
+  server.registerTool(
+    "get_changes",
+    {
+      description:
+        "What changed on the canvas since a clock value from an earlier result (canvas.clock): shapes added or modified " +
+        "(with author, so you can tell the user's edits from yours) and ids deleted. Call it before editing and after long tasks.",
+      inputSchema: {
+        sinceClock: z.number().int().min(0).describe("canvas.clock from your previous call"),
+      },
+    },
+    ({ sinceClock }) => guard(() => changesSince(sinceClock)),
+  );
 
-	server.registerTool(
-		'add_media',
-		{
-			description:
-				'Put an image, GIF or video on the canvas (PNG, JPEG, GIF, WebP, MP4, WebM). Source: `path` (local file on the machine ' +
-				'running this server), `url` (the server downloads it, max 100 MB) or `base64` (small files only). ' +
-				'Auto-placed in free space unless x/y/near given. Optional caption is written under it.',
-			inputSchema: {
-				path: z.string().optional(),
-				url: z.string().url().optional(),
-				base64: z.string().optional(),
-				name: z.string().optional().describe('File name, defaults to the path or URL basename'),
-				w: z.number().optional().describe('Display width, default min(original, 480)'),
-				h: z.number().optional().describe('Display height, default keeps the aspect ratio'),
-				x: z.number().optional(),
-				y: z.number().optional(),
-				near: z.string().optional(),
-				caption: z.string().optional(),
-				pageId: z.string().optional().describe('Defaults to the page the user is on'),
-			},
-		},
-		async ({ path, url, base64, name, ...rest }) => {
-			try {
-				const sources = [path, url, base64].filter(Boolean).length
-				if (sources !== 1) throw new Error('Provide exactly one of `path`, `url` or `base64`')
-				let file: Buffer
-				let defaultName = 'media'
-				if (path) {
-					file = readFileSync(path)
-					defaultName = basename(path)
-				} else if (url) {
-					file = await download(url)
-					defaultName = basename(new URL(url).pathname) || 'download'
-				} else {
-					file = Buffer.from(base64!, 'base64')
-				}
-				return json(addMedia({ file, name: name ?? defaultName, ...rest }))
-			} catch (e) {
-				return failure(e)
-			}
-		}
-	)
+  server.registerTool(
+    "add_media",
+    {
+      description:
+        "Put an image, GIF or video on the canvas (PNG, JPEG, GIF, WebP, MP4, WebM). Source: `path` (local file on the machine " +
+        "running this server), `url` (the server downloads it, max 100 MB) or `base64` (small files only). " +
+        "Auto-placed in free space unless x/y/near given. Optional caption is written under it.",
+      inputSchema: {
+        path: z.string().optional(),
+        url: z.string().url().optional(),
+        base64: z.string().optional(),
+        name: z.string().optional().describe("File name, defaults to the path or URL basename"),
+        w: z.number().optional().describe("Display width, default min(original, 480)"),
+        h: z.number().optional().describe("Display height, default keeps the aspect ratio"),
+        x: z.number().optional(),
+        y: z.number().optional(),
+        near: z.string().optional(),
+        caption: z.string().optional(),
+        pageId: z.string().optional().describe("Defaults to the page the user is on"),
+      },
+    },
+    async ({ path, url, base64, name, ...rest }) => {
+      try {
+        const sources = [path, url, base64].filter(Boolean).length;
+        if (sources !== 1) throw new Error("Provide exactly one of `path`, `url` or `base64`");
+        let file: Buffer;
+        let defaultName = "media";
+        if (path) {
+          file = readFileSync(path);
+          defaultName = basename(path);
+        } else if (url) {
+          file = await download(url);
+          defaultName = basename(new URL(url).pathname) || "download";
+        } else {
+          file = Buffer.from(base64!, "base64");
+        }
+        return json(addMedia({ file, name: name ?? defaultName, ...rest }));
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
 
-	return server
+  return server;
 }

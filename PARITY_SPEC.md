@@ -14,17 +14,17 @@ do not fill gaps from memory.
 
 ## Capture
 
-| Property | Value |
-| --- | --- |
-| Viewports | 1700×900 (the reference screenshot), 1440×900, 1280×800 |
-| Themes | light, dark (system resolved before capture) |
-| Fixture | `parity/seed.ts`, page "Page 1" plus an empty page |
-| Fonts | wait for `document.fonts.status === 'loaded'` |
-| Media | wait for every `img.complete` |
-| Motion | animations/transitions disabled; caret hidden |
-| Pointer | neutral; no hover unless the fixture is a hover state |
-| Clock | fixed where the fixture uses time |
-| Masks | tldraw watermark in reference goldens; chat panel body if open; video frames |
+| Property  | Value                                                                        |
+| --------- | ---------------------------------------------------------------------------- |
+| Viewports | 1700×900 (the reference screenshot), 1440×900, 1280×800                      |
+| Themes    | light, dark (system resolved before capture)                                 |
+| Fixture   | `parity/seed.ts`, page "Page 1" plus an empty page                           |
+| Fonts     | wait for `document.fonts.status === 'loaded'`                                |
+| Media     | wait for every `img.complete`                                                |
+| Motion    | animations/transitions disabled; caret hidden                                |
+| Pointer   | neutral; no hover unless the fixture is a hover state                        |
+| Clock     | fixed where the fixture uses time                                            |
+| Masks     | tldraw watermark in reference goldens; chat panel body if open; video frames |
 
 Goldens live in `parity/goldens/<fixture>-<theme>-<viewport>.png`.
 
@@ -45,15 +45,15 @@ states.
 Filled from `parity/spec/reference-styles.json` as the harness records them.
 The source of truth is the reference's computed styles, not the tldraw source.
 
-| Token | Reference value | New value |
-| --- | --- | --- |
-| UI font | IBM Plex Sans (OFL) | self-hosted IBM Plex Sans |
-| Canvas draw font | Shantell Sans Informal (OFL) | self-hosted Shantell Sans Informal |
-| Canvas background | capture | `--dc-color-background` |
-| Panel | capture | `--dc-color-panel` |
-| Text | capture | `--dc-color-text` |
-| Low border | capture | `--dc-color-low-border` |
-| Grid | capture (spacing, dot size, colour) | `--dc-grid-*` |
+| Token             | Reference value                     | New value                          |
+| ----------------- | ----------------------------------- | ---------------------------------- |
+| UI font           | IBM Plex Sans (OFL)                 | self-hosted IBM Plex Sans          |
+| Canvas draw font  | Shantell Sans Informal (OFL)        | self-hosted Shantell Sans Informal |
+| Canvas background | capture                             | `--dc-color-background`            |
+| Panel             | capture                             | `--dc-color-panel`                 |
+| Text              | capture                             | `--dc-color-text`                  |
+| Low border        | capture                             | `--dc-color-low-border`            |
+| Grid              | capture (spacing, dot size, colour) | `--dc-grid-*`                      |
 
 ## Geometry
 
@@ -72,11 +72,11 @@ dialogs, cursors, and the custom marks/chat controls.
 
 ## Gates
 
-| Fixture class | Pixel gate | Structure gate |
-| --- | --- | --- |
+| Fixture class                  | Pixel gate               | Structure gate                                   |
+| ------------------------------ | ------------------------ | ------------------------------------------------ |
 | Chrome / static shapes / menus | ≤ 0.10% differing pixels | SSIM ≥ 0.998; rects within 0.5 px; colours exact |
-| Text-heavy | ≤ 0.25% differing pixels | SSIM ≥ 0.995; line breaks and boxes within 1 px |
-| Overlays / cursors / badges | ≤ 0.15% differing pixels | SSIM ≥ 0.995; no diff cluster > 2 px radius |
+| Text-heavy                     | ≤ 0.25% differing pixels | SSIM ≥ 0.995; line breaks and boxes within 1 px  |
+| Overlays / cursors / badges    | ≤ 0.15% differing pixels | SSIM ≥ 0.995; no diff cluster > 2 px radius      |
 
 - Reference-vs-reference must be pixel-identical after masking. Run it whenever
   the harness, browser or fonts change.

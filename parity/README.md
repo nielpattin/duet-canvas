@@ -6,16 +6,16 @@ isolated port/data dir, and compares screenshots at fixed viewports and themes.
 ## Commands
 
 ```sh
-pnpm parity:seed          # rewrite .parity/data with the fixture
-pnpm test:visual:update   # seed + capture reference goldens
-pnpm test:visual          # seed + compare against the goldens
- ```
+bun run parity:seed          # rewrite .parity/data with the fixture
+bun run test:visual:update   # seed + capture reference goldens
+bun run test:visual          # seed + compare against the goldens
+```
 
 With the reference server up, the live DOM can be measured directly:
 
 ```sh
-pnpm parity:arrows        # bound/elbow arrow paths
-pnpm parity:text          # text display and TipTap editing metrics
+bun run parity:arrows        # bound/elbow arrow paths
+bun run parity:text          # text display and TipTap editing metrics
 ```
 
 `test:visual` and `test:visual:update` start the reference server through

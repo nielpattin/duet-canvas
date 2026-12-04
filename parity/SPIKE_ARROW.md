@@ -23,15 +23,15 @@ Evidence: `parity/spikes/arrow-dom.json`.
 Source rectangle `(80,90,240,150)`, target ellipse `(420,90,240,150)`, both
 bindings at normalized anchor `(0.5,0.5)`.
 
-| Point | Reference |
-|---|---|
-| source edge | `(320, 165)` |
-| target edge | `(420, 165)` |
-| painted tip | `(406.5, 165)` |
-| terminal gap | `13.5` px |
-| head base | `x = 397.4067`, `y = 159.75 / 170.25` |
-| head length | `9.0933` px |
-| head half-width | `5.25` px |
+| Point           | Reference                             |
+| --------------- | ------------------------------------- |
+| source edge     | `(320, 165)`                          |
+| target edge     | `(420, 165)`                          |
+| painted tip     | `(406.5, 165)`                        |
+| terminal gap    | `13.5` px                             |
+| head base       | `x = 397.4067`, `y = 159.75 / 170.25` |
+| head length     | `9.0933` px                           |
+| head half-width | `5.25` px                             |
 
 The line starts **at** the source edge because that terminal has
 `arrowheadStart: none`. The target terminal has an arrowhead, so the line stops
@@ -67,7 +67,6 @@ the arrow; it must not be used as terminal geometry.
   Phase 5 work, not a blocker.
 - Re-capture this DOM when the seed or tldraw version changes; the offsets are
   visual constants, not record fields.
-
 
 ## Arc geometry measured from the reference
 

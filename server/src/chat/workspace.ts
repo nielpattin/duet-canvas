@@ -1,10 +1,10 @@
-import { join } from 'node:path'
-import { DATA_DIR, PORT } from '../config.ts'
+import { join } from "node:path";
+import { DATA_DIR, PORT } from "../config.ts";
 
 // Agents key their sessions by cwd and load context files from it, so the chat agent gets its own workspace instead of
 // the user's project.
-export const WORKSPACE = join(DATA_DIR, 'workspace')
-export const CANVAS_MCP_URL = `http://127.0.0.1:${PORT}/mcp`
+export const WORKSPACE = join(DATA_DIR, "workspace");
+export const CANVAS_MCP_URL = `http://127.0.0.1:${PORT}/mcp`;
 
 // The chat agent may only touch the canvas, whichever CLI runs it: each driver strips the agent's built-in tools and its
 // user-level setup as far as that CLI allows.
@@ -20,7 +20,7 @@ How to work
 - Think in diagrams, not paragraphs. Prefer connected shapes, groups and short labels over long prose. Keep blocks scannable: one idea per block, plain words, no filler.
 - Do the whole request. If it is ambiguous in a way that changes the outcome, ask one short question; otherwise pick the sensible reading, do it, and say which you chose.
 - Be direct and honest. If something cannot be done with your tools, say so plainly. No flattery, no apologies, no emojis unless the user uses them.
-`.trim()
+`.trim();
 
 // omp names MCP tools mcp__duet_canvas_<tool>; the browser strips that prefix, so every driver reports names this way.
-export const toolName = (server: string, tool: string) => `mcp__${server}_${tool}`
+export const toolName = (server: string, tool: string) => `mcp__${server}_${tool}`;

@@ -1,30 +1,38 @@
-import type { TLShape } from '@tldraw/tlschema'
-import type { Point } from '../model/geometry.ts'
-import { getShapeUtil, shapeBounds } from '../render/shapeUtils.tsx'
-import { sceneContext, type Scene } from '../render/scene.ts'
+import type { TLShape } from "@tldraw/tlschema";
+import type { Point } from "../model/geometry.ts";
+import { getShapeUtil, shapeBounds } from "../render/shapeUtils.tsx";
+import { sceneContext, type Scene } from "../render/scene.ts";
 
 export function hitTest(scene: Scene, point: Point, tolerance = 8): TLShape | undefined {
-	const ctx = sceneContext(scene)
-	for (let index = scene.ordered.length - 1; index >= 0; index--) {
-		const shape = scene.ordered[index]!
-		if (shape.isLocked) continue
-		const util = getShapeUtil(shape)
-		if (!util) continue
-		if (util.hitTest?.(shape, point, ctx, tolerance)) return shape
-	}
-	return undefined
+  const ctx = sceneContext(scene);
+  for (let index = scene.ordered.length - 1; index >= 0; index--) {
+    const shape = scene.ordered[index]!;
+    if (shape.isLocked) continue;
+    const util = getShapeUtil(shape);
+    if (!util) continue;
+    if (util.hitTest?.(shape, point, ctx, tolerance)) return shape;
+  }
+  return undefined;
 }
 
 export function shapeHit(scene: Scene, shape: TLShape, point: Point, tolerance = 8): boolean {
-	const util = getShapeUtil(shape)
-	return util?.hitTest?.(shape, point, sceneContext(scene), tolerance) ?? false
+  const util = getShapeUtil(shape);
+  return util?.hitTest?.(shape, point, sceneContext(scene), tolerance) ?? false;
 }
 
-export function boundsIntersectBox(scene: Scene, box: { x: number; y: number; w: number; h: number }): TLShape[] {
-	const ctx = sceneContext(scene)
-	return scene.ordered.filter((shape) => {
-		if (shape.isLocked) return false
-		const bounds = shapeBounds(shape, ctx)
-		return bounds.x + bounds.w >= box.x && bounds.x <= box.x + box.w && bounds.y + bounds.h >= box.y && bounds.y <= box.y + box.h
-	})
+export function boundsIntersectBox(
+  scene: Scene,
+  box: { x: number; y: number; w: number; h: number },
+): TLShape[] {
+  const ctx = sceneContext(scene);
+  return scene.ordered.filter((shape) => {
+    if (shape.isLocked) return false;
+    const bounds = shapeBounds(shape, ctx);
+    return (
+      bounds.x + bounds.w >= box.x &&
+      bounds.x <= box.x + box.w &&
+      bounds.y + bounds.h >= box.y &&
+      bounds.y <= box.y + box.h
+    );
+  });
 }

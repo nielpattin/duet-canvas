@@ -1,16 +1,16 @@
 {
-	"extends": "../tsconfig.base.json",
-	"compilerOptions": {
-		"target": "ES2023",
-		"module": "ESNext",
-		"moduleResolution": "Bundler",
-		"lib": ["ES2023", "DOM"],
-		"types": ["node"],
-		"strict": true,
-		"noEmit": true,
-		"allowImportingTsExtensions": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true
-	},
-	"include": ["test/engine", "src/engine/model"]
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": ["test/engine", "src/engine/model"]
 }

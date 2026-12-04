@@ -5,14 +5,14 @@ distribution if the visual similarity is a concern.
 
 ## Kept
 
-| Package | Version | License | Use |
-| --- | --- | --- | --- |
-| `@tldraw/tlschema` | 5.6.0 | MIT | records, validators, ids, rich text |
-| `@tldraw/store` | 5.6.0 | MIT | Store, diffs, history, side effects, migrations |
-| `@tldraw/state` | 5.6.0 | MIT | atoms, computed, transactions |
-| `@tldraw/state-react` | 5.6.0 | MIT | React bindings |
-| `@tldraw/utils` | 5.6.0 | MIT | fractional index, helpers |
-| `@tldraw/validate` | 5.6.0 | MIT | `T` validators |
+| Package               | Version | License | Use                                             |
+| --------------------- | ------- | ------- | ----------------------------------------------- |
+| `@tldraw/tlschema`    | 5.6.0   | MIT     | records, validators, ids, rich text             |
+| `@tldraw/store`       | 5.6.0   | MIT     | Store, diffs, history, side effects, migrations |
+| `@tldraw/state`       | 5.6.0   | MIT     | atoms, computed, transactions                   |
+| `@tldraw/state-react` | 5.6.0   | MIT     | React bindings                                  |
+| `@tldraw/utils`       | 5.6.0   | MIT     | fractional index, helpers                       |
+| `@tldraw/validate`    | 5.6.0   | MIT     | `T` validators                                  |
 
 MIT notices stay in the installed packages and in the distributed notices.
 These packages are data-layer building blocks, not the tldraw editor or UI.
@@ -25,12 +25,12 @@ engine cutover; the reference checkout is only used to capture goldens.
 
 ## Fonts
 
-| Font | Source | License | Use |
-| --- | --- | --- | --- |
-| IBM Plex Sans | IBM / upstream | SIL OFL 1.1 | UI |
-| IBM Plex Serif | IBM / upstream | SIL OFL 1.1 | rich text where reachable |
-| IBM Plex Mono | IBM / upstream | SIL OFL 1.1 | rich text where reachable |
-| Shantell Sans Informal | Shantell Sans Project Authors | SIL OFL 1.1 | draw/notes |
+| Font                   | Source                        | License     | Use                       |
+| ---------------------- | ----------------------------- | ----------- | ------------------------- |
+| IBM Plex Sans          | IBM / upstream                | SIL OFL 1.1 | UI                        |
+| IBM Plex Serif         | IBM / upstream                | SIL OFL 1.1 | rich text where reachable |
+| IBM Plex Mono          | IBM / upstream                | SIL OFL 1.1 | rich text where reachable |
+| Shantell Sans Informal | Shantell Sans Project Authors | SIL OFL 1.1 | draw/notes                |
 
 The informal instance is self-hosted at `web/public/fonts/ShantellSans-Informal-Regular.woff2`;
 its OFL text is alongside it. Font assets are not tldraw runtime code.
@@ -40,10 +40,10 @@ its OFL text is alongside it. Font assets are not tldraw runtime code.
 No tldraw sprite, SVG, cursor image or translation catalog enters this repo.
 Each icon/cursor is redrawn from the measured reference and gets a row here:
 
-| Asset | Source | License | Date | SHA-256 |
-| --- | --- | --- | --- | --- |
-| Engine chrome/tool icons | drawn in-house, inline SVG | MIT (this repo) | 2026-11-27 | n/a |
-| Agent spark badge | drawn in-house | MIT (this repo) | 2026-11-27 | n/a |
+| Asset                    | Source                     | License         | Date       | SHA-256 |
+| ------------------------ | -------------------------- | --------------- | ---------- | ------- |
+| Engine chrome/tool icons | drawn in-house, inline SVG | MIT (this repo) | 2026-11-27 | n/a     |
+| Agent spark badge        | drawn in-house             | MIT (this repo) | 2026-11-27 | n/a     |
 
 ## Reference material
 

@@ -17,17 +17,17 @@ Evidence: `parity/spikes/text-proof.json`.
 
 ## Display
 
-| Surface | Note | Text shape |
-|---|---|---|
-| Box | `200 x 200` HTML container | `360 x 105` HTML container |
-| Wrapper padding | `16px` | `16px` |
-| Font family | `tldraw_draw, sans-serif` | `tldraw_sans, sans-serif` |
-| Font size / line height | `22px / 30px` | `18px / 24px` |
-| Alignment | center | start |
-| Color | `rgb(0, 0, 0)` | `rgb(29, 29, 29)` |
-| White space | `pre-wrap` | `pre-wrap` |
-| Structure | `.tl-rich-text > p` | `.tl-rich-text > p` |
-| Note paper | `#fed49a`, inset/outer box shadows | — |
+| Surface                 | Note                               | Text shape                 |
+| ----------------------- | ---------------------------------- | -------------------------- |
+| Box                     | `200 x 200` HTML container         | `360 x 105` HTML container |
+| Wrapper padding         | `16px`                             | `16px`                     |
+| Font family             | `tldraw_draw, sans-serif`          | `tldraw_sans, sans-serif`  |
+| Font size / line height | `22px / 30px`                      | `18px / 24px`              |
+| Alignment               | center                             | start                      |
+| Color                   | `rgb(0, 0, 0)`                     | `rgb(29, 29, 29)`          |
+| White space             | `pre-wrap`                         | `pre-wrap`                 |
+| Structure               | `.tl-rich-text > p`                | `.tl-rich-text > p`        |
+| Note paper              | `#fed49a`, inset/outer box shadows | —                          |
 
 Notes have **no `w`/`h` props**; 200x200 is renderer geometry. Text shapes carry
 their measured box; the renderer must preserve it.
@@ -37,11 +37,13 @@ their measured box; the renderer must preserve it.
 Both surfaces enter the same TipTap 3 overlay:
 
 ```html
-<div class="tl-text-input"><div class="tl-rich-text">
-  <div contenteditable="true" class="tiptap ProseMirror ProseMirror-focused" dir="auto">
-    <p dir="auto">…</p>
+<div class="tl-text-input">
+  <div class="tl-rich-text">
+    <div contenteditable="true" class="tiptap ProseMirror ProseMirror-focused" dir="auto">
+      <p dir="auto">…</p>
+    </div>
   </div>
-</div></div>
+</div>
 ```
 
 - The editor content has the same font, size and line-height as the display.
