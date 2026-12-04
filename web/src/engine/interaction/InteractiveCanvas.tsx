@@ -13,6 +13,7 @@ import { EngineCanvas } from "../render/EngineCanvas.tsx";
 import { buildScene } from "../render/scene.ts";
 import { useMountEffect } from "../react/useMountEffect.ts";
 import { boundsIntersectBox, hitTest } from "./hitTest.ts";
+import { editCommandFor } from "./keyboard.ts";
 import { getSelectionHandle, selectedShapes, selectionBounds } from "./selection.ts";
 import {
   resizeBox,
@@ -1128,6 +1129,33 @@ export function InteractiveCanvas({
     setEditingId(null);
   };
 
+  const selectAll = () => {
+    editor.selection.select(
+      scene.ordered.filter((shape) => !shape.isLocked).map((shape) => shape.id),
+    );
+  };
+
+  const editCommands = () => ({
+    undo: () => editor.undo(),
+    redo: () => editor.redo(),
+    delete: deleteSelection,
+    copy,
+    cut: () => {
+      copy();
+      deleteSelection();
+    },
+    paste,
+    duplicate,
+    selectAll,
+    mark: markSelection,
+  });
+  // The keydown listener is installed once, so it reads the commands from the
+  // latest render rather than closing over the scene that existed at mount.
+  const commands = useRef(editCommands());
+  commands.current = editCommands();
+  const addImage = useRef(addImageFile);
+  addImage.current = addImageFile;
+
   useMountEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -1137,6 +1165,12 @@ export function InteractiveCanvas({
         spaceTool.current = editor.currentToolId.get();
         editor.setCurrentTool("hand");
         editor.setCursor("grab");
+        return;
+      }
+      const command = editCommandFor(event);
+      if (command) {
+        event.preventDefault();
+        commands.current[command]();
         return;
       }
       if (!event.ctrlKey && !event.metaKey && event.key === "v") {
@@ -1211,33 +1245,6 @@ export function InteractiveCanvas({
             current.z / 1.2,
           ),
         );
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        if (event.shiftKey) editor.redo();
-        else editor.undo();
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        deleteSelection();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
-        event.preventDefault();
-        copy();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "x") {
-        event.preventDefault();
-        copy();
-        deleteSelection();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
-        event.preventDefault();
-        paste();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "m") {
-        event.preventDefault();
-        markSelection();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
-        event.preventDefault();
-        duplicate();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
-        event.preventDefault();
-        editor.selection.select(
-          scene.ordered.filter((shape) => !shape.isLocked).map((shape) => shape.id),
-        );
       } else if (event.key.startsWith("Arrow")) {
         const ids = editor.selection.selectedIds.get();
         if (ids.length === 0) return;
@@ -1278,7 +1285,7 @@ export function InteractiveCanvas({
       if (!file) return;
       event.preventDefault();
       const camera = editor.camera.get();
-      void addImageFile(
+      void addImage.current(
         file,
         viewportToPage(camera, {
           x: viewport.current.width / 2,
@@ -1309,7 +1316,7 @@ export function InteractiveCanvas({
       const file = (event as CustomEvent<File>).detail;
       const camera = editor.camera.get();
       if (file)
-        void addImageFile(
+        void addImage.current(
           file,
           viewportToPage(camera, {
             x: viewport.current.width / 2,
