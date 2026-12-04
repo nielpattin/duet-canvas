@@ -17,17 +17,9 @@
     "typecheck": "vp run -F web -F server typecheck",
     "test:agents": "vp run -F server test:agents",
     "test:engine": "vp run -F web test:engine",
-    "typecheck:engine": "vp run -F web typecheck:engine",
-    "typecheck:parity": "tsc -p parity/tsconfig.json",
-    "parity:seed": "node parity/seed.ts",
-    "parity:arrows": "node parity/inspect-arrows.ts",
-    "parity:text": "node parity/inspect-text.ts",
-    "test:visual": "node parity/seed.ts && playwright test -c parity/playwright.config.ts",
-    "test:visual:update": "node parity/seed.ts && playwright test -c parity/playwright.config.ts --update-snapshots",
-    "test:render": "playwright test -c parity/engine.playwright.config.ts"
+    "typecheck:engine": "vp run -F web typecheck:engine"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
     "@types/node": "^24.19.2",
     "typescript": "7.0.2",
     "vite": "catalog:",

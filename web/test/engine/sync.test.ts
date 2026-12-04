@@ -46,10 +46,14 @@ const snapshot = (records: ReturnType<typeof page>[], clock = 1): SyncServerMess
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+// Ticks on the timer phase: the client reconnects from setTimeout, which Node clamps to ~1ms,
+// so a setImmediate budget of 100 can expire in well under a millisecond and never see it fire.
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 async function waitFor(check: () => boolean, attempts = 100) {
   for (let i = 0; i < attempts; i++) {
     if (check()) return;
-    await flush();
+    await tick();
   }
   throw new Error("Timed out waiting for the sync client");
 }

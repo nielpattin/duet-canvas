@@ -21,7 +21,7 @@ These packages are data-layer building blocks, not the tldraw editor or UI.
 
 `tldraw`, `@tldraw/editor`, `@tldraw/sync`, `@tldraw/sync-core` and `@tldraw/driver`
 are tldraw-licensed. They are not in the production dependency graph after the
-engine cutover; the reference checkout is only used to capture goldens.
+engine cutover; the reference stays in a separate checkout.
 
 ## Fonts
 
@@ -47,14 +47,13 @@ Each icon/cursor is redrawn from the measured reference and gets a row here:
 
 ## Reference material
 
-`docs/screenshot.png` and goldens in `parity/goldens/` are reference captures,
-not shipped product assets. The reference app and its packages stay in a
+`docs/screenshot.png` is a reference capture, not a shipped product asset. The reference app and its packages stay in a
 separate checkout. Screenshots and computed styles are allowed evidence for a
 clean-room implementation; source, CSS, sprites and translation files are not
 copied.
 
-## CI checks
+## Review checklist
 
-- `check:licenses`: fail if a forbidden package is in the production graph.
-- `check:imports`: fail on imports from the five removed packages in shipped code.
-- PR checklist: no copied tldraw source/CSS/icons/translations.
+- No forbidden package in the production dependency graph.
+- No imports from the five removed packages in shipped code.
+- No copied tldraw source, CSS, icons or translations.
