@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { TLPageId, TLRecord } from "@tldraw/tlschema";
 import { CanvasEditor } from "../editor.ts";
+import { visiblePageBounds } from "../model/camera.ts";
 import { createCanvasStore } from "../model/store.ts";
 import { SyncClient } from "../sync/client.ts";
 import { InteractiveCanvas } from "../interaction/InteractiveCanvas.tsx";
@@ -33,6 +34,28 @@ export function EngineApp() {
     return new CanvasEditor(store);
   });
   const viewport = useViewportSize();
+  const canvasSize = useRef({ width: viewport.width, height: viewport.height });
+  canvasSize.current = { width: viewport.width, height: viewport.height };
+  const contextScheduled = useRef(false);
+  const pushContext = useCallback(() => {
+    if (contextScheduled.current) return;
+    contextScheduled.current = true;
+    queueMicrotask(() => {
+      contextScheduled.current = false;
+      const { width, height } = canvasSize.current;
+      if (width <= 0 || height <= 0) return;
+      const camera = editor.camera.get();
+      fetch("/api/context", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          selectedShapeIds: editor.selection.selectedIds.get(),
+          currentPageId: editor.currentPageId.get(),
+          viewport: visiblePageBounds(camera, { w: width, h: height }),
+        }),
+      }).catch(() => {});
+    });
+  }, [editor]);
 
   useMountEffect(() => {
     type Saved = {
@@ -55,29 +78,6 @@ export function EngineApp() {
       );
     }
     let restored = false;
-    let scheduled = false;
-    const pushContext = () => {
-      if (scheduled) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
-        const camera = editor.camera.get();
-        fetch("/api/context", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            selectedShapeIds: editor.selection.selectedIds.get(),
-            currentPageId: editor.currentPageId.get(),
-            viewport: {
-              x: camera.x,
-              y: camera.y,
-              w: window.innerWidth / camera.z,
-              h: window.innerHeight / camera.z,
-            },
-          }),
-        }).catch(() => {});
-      });
-    };
     const saveState = () => {
       localStorage.setItem(
         "duet-canvas:engine-state",
@@ -136,6 +136,10 @@ export function EngineApp() {
       editor.store.dispose();
     };
   });
+
+  useEffect(() => {
+    pushContext();
+  }, [pushContext, viewport.width, viewport.height]);
 
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", overflow: "hidden" }}>

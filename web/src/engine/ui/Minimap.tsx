@@ -4,13 +4,8 @@ import type { CanvasEditor } from "../editor.ts";
 import type { Box } from "../model/geometry.ts";
 import { uniteBoxes } from "../model/geometry.ts";
 import type { MinimapFit } from "../model/minimap.ts";
-import {
-  cameraCenteredOn,
-  fitMinimap,
-  minimapToPage,
-  minimapWorld,
-  pageToMinimap,
-} from "../model/minimap.ts";
+import { cameraCenteredOn } from "../model/camera.ts";
+import { fitMinimap, minimapToPage, minimapWorld, pageToMinimap } from "../model/minimap.ts";
 import { buildScene, sceneContext } from "../render/scene.ts";
 import { getShapeUtil, shapeBounds } from "../render/shapeUtils.tsx";
 

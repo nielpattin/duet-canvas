@@ -34,6 +34,25 @@ export function panByViewport(camera: Camera, delta: Point): Camera {
   return { x: camera.x - delta.x / camera.z, y: camera.y - delta.y / camera.z, z: camera.z };
 }
 
+/** The page-space rectangle currently visible through `viewport`. */
+export function visiblePageBounds(camera: Camera, viewport: Size): Box {
+  return {
+    x: camera.x,
+    y: camera.y,
+    w: viewport.w / camera.z,
+    h: viewport.h / camera.z,
+  };
+}
+
+/** The camera that puts `page` in the centre of the viewport, keeping the zoom. */
+export function cameraCenteredOn(camera: Camera, page: Point, viewport: Size): Camera {
+  return {
+    x: page.x - viewport.w / 2 / camera.z,
+    y: page.y - viewport.h / 2 / camera.z,
+    z: camera.z,
+  };
+}
+
 export function fitBounds(bounds: Box, viewport: Size, padding = 0): Camera {
   const w = Math.max(1, viewport.w - padding * 2);
   const h = Math.max(1, viewport.h - padding * 2);

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { TLShape } from "@tldraw/tlschema";
 import type { CanvasEditor } from "../editor.ts";
-import { zoomAtViewportPoint } from "../model/camera.ts";
+import { zoomAtViewportPoint, cameraCenteredOn } from "../model/camera.ts";
 import { createPage, sortedPages } from "../model/page.ts";
 import { cloneShapes } from "../interaction/clipboard.ts";
 import { ChatToggle } from "../../chat/ChatPanel.tsx";
@@ -280,6 +280,9 @@ export function EngineChrome({
   );
   const markCount = openMarks.length;
   const itemCount = shapes.length;
+  // The window is only a fallback for the first frame, before the canvas is measured.
+  const viewportWidth = width || window.innerWidth;
+  const viewportHeight = height || window.innerHeight;
   const setTool = (next: string) => {
     if (next === "image") {
       fileInput.current?.click();
@@ -313,7 +316,7 @@ export function EngineChrome({
     editor.camera.set(
       zoomAtViewportPoint(
         camera,
-        { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+        { x: viewportWidth / 2, y: viewportHeight / 2 },
         camera.z * factor,
       ),
     );
@@ -436,13 +439,20 @@ export function EngineChrome({
             const mark = openMarks[0];
             if (!mark) return;
             editor.selection.select([mark.id]);
-            const box = { x: mark.x, y: mark.y, w: 200, h: 200 };
-            const current = editor.camera.get();
-            editor.camera.set({
-              ...current,
-              x: box.x + box.w / 2 - window.innerWidth / 2,
-              y: box.y + box.h / 2 - window.innerHeight / 2,
-            });
+            const props = mark.props as { w?: number; h?: number };
+            const box = {
+              x: mark.x,
+              y: mark.y,
+              w: Number(props.w ?? 200),
+              h: Number(props.h ?? 200),
+            };
+            editor.camera.set(
+              cameraCenteredOn(
+                editor.camera.get(),
+                { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+                { w: viewportWidth, h: viewportHeight },
+              ),
+            );
           }}
           style={{
             ...pill,

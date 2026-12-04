@@ -1,4 +1,4 @@
-import type { Camera, Size } from "./camera.ts";
+import type { Size } from "./camera.ts";
 import type { Box, Point } from "./geometry.ts";
 import { uniteBoxes } from "./geometry.ts";
 
@@ -39,13 +39,4 @@ export function pageToMinimap(fit: MinimapFit, point: Point): Point {
 
 export function minimapToPage(fit: MinimapFit, point: Point): Point {
   return { x: (point.x - fit.x) / fit.scale, y: (point.y - fit.y) / fit.scale };
-}
-
-/** The camera that puts `page` in the centre of the viewport, keeping the zoom. */
-export function cameraCenteredOn(camera: Camera, page: Point, viewport: Size): Camera {
-  return {
-    x: page.x - viewport.w / 2 / camera.z,
-    y: page.y - viewport.h / 2 / camera.z,
-    z: camera.z,
-  };
 }

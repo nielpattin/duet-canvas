@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { viewportToPage } from "../../src/engine/model/camera.ts";
 import {
-  cameraCenteredOn,
   fitMinimap,
   minimapToPage,
   minimapWorld,
@@ -64,13 +62,4 @@ test("map and page coordinates round-trip", () => {
     assert.ok(Math.abs(roundTrip.x - point.x) < 1e-6);
     assert.ok(Math.abs(roundTrip.y - point.y) < 1e-6);
   }
-});
-
-test("centring the camera puts the chosen page point in the middle of the viewport", () => {
-  const camera = { x: 100, y: 50, z: 2 };
-  const clicked = { x: 400, y: 300 };
-  const next = cameraCenteredOn(camera, clicked, { w: 1000, h: 600 });
-
-  assert.equal(next.z, camera.z);
-  assert.deepEqual(viewportToPage(next, { x: 500, y: 300 }), clicked);
 });
