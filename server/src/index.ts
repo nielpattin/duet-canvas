@@ -93,8 +93,14 @@ app.post("/api/context", async (c) => {
   return c.json({ ok: true });
 });
 
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 app.put("/uploads/:id", async (c) => {
-  await writeFile(join(UPLOADS, safeId(c.req.param("id"))), Buffer.from(await c.req.arrayBuffer()));
+  const declared = Number(c.req.header("content-length") ?? 0);
+  if (declared > MAX_UPLOAD_BYTES) return c.json({ error: "Image is too large" }, 413);
+  const body = Buffer.from(await c.req.arrayBuffer());
+  if (body.byteLength > MAX_UPLOAD_BYTES) return c.json({ error: "Image is too large" }, 413);
+  await writeFile(join(UPLOADS, safeId(c.req.param("id"))), body);
   return c.json({ ok: true });
 });
 // Browsers need HTTP Range support to play and seek video, so serve uploads as partial content when asked.

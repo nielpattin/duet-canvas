@@ -16,3 +16,16 @@ export function isPixelArt(
   if (longest <= 0 || longest > PIXEL_ART_MAX_SOURCE) return false;
   return display.w >= source.w && display.h >= source.h;
 }
+
+/** Keep uploads small enough to move over the local server without stalling it. */
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+/** Why this file cannot be added as an image, or null when it can. */
+export function imageUploadProblem(file: { type: string; size: number }): string | null {
+  if (!IMAGE_TYPES.has(file.type)) return "Only PNG, JPEG, GIF and WebP images can be added.";
+  if (file.size > MAX_IMAGE_BYTES)
+    return `That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 25 MB.`;
+  return null;
+}

@@ -41,8 +41,13 @@ import {
   updateLine,
 } from "./tools.ts";
 import { nextIndexAfter } from "../model/indexing.ts";
+import { imageUploadProblem } from "../model/image.ts";
 import { sceneContext } from "../render/scene.ts";
 import { arrowGeometry, shapeBounds, textOriginFor } from "../render/shapeUtils.tsx";
+
+function notify(message: string) {
+  window.dispatchEvent(new CustomEvent("duet-toast", { detail: message }));
+}
 
 type Drag =
   | { mode: "pan"; startX: number; startY: number; camera: Camera; right?: boolean }
@@ -445,9 +450,23 @@ export function InteractiveCanvas({
   };
 
   const addImageFile = async (file: File, point: Point) => {
+    const problem = imageUploadProblem(file);
+    if (problem) {
+      notify(problem);
+      return;
+    }
     const uploadId = `${crypto.randomUUID()}.${(file.type.split("/")[1] ?? "png").replace(/[^a-z0-9]/gi, "")}`;
-    const response = await fetch(`/uploads/${uploadId}`, { method: "PUT", body: file });
-    if (!response.ok) return;
+    let response: Response;
+    try {
+      response = await fetch(`/uploads/${uploadId}`, { method: "PUT", body: file });
+    } catch {
+      notify("Image upload failed. Is the server running?");
+      return;
+    }
+    if (!response.ok) {
+      notify(`Image upload failed (${response.status}).`);
+      return;
+    }
     let naturalW = 300;
     let naturalH = 200;
     try {

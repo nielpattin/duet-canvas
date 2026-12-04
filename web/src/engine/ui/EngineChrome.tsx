@@ -268,8 +268,16 @@ export function EngineChrome({
   const extraToolActive = MORE_TOOLS.some(([id]) => id === tool);
   useMountEffect(() => {
     const pickImage = () => fileInput.current?.click();
+    const showToast = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      if (message) setToast(message);
+    };
     window.addEventListener("duet-pick-image", pickImage);
-    return () => window.removeEventListener("duet-pick-image", pickImage);
+    window.addEventListener("duet-toast", showToast);
+    return () => {
+      window.removeEventListener("duet-pick-image", pickImage);
+      window.removeEventListener("duet-toast", showToast);
+    };
   });
   const pages = sortedPages(editor.store);
   const shapes = records.filter((record): record is TLShape => record.typeName === "shape");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPixelArt } from "../../src/engine/model/image.ts";
+import { MAX_IMAGE_BYTES, imageUploadProblem, isPixelArt } from "../../src/engine/model/image.ts";
 
 test("a small image shown at its natural size is pixel art", () => {
   assert.equal(isPixelArt({ w: 64, h: 64 }, { w: 64, h: 64 }), true);
@@ -20,4 +20,26 @@ test("a photo-sized image stays smooth even when enlarged", () => {
 
 test("unknown source dimensions are not treated as pixel art", () => {
   assert.equal(isPixelArt({ w: 0, h: 0 }, { w: 64, h: 64 }), false);
+});
+
+test("the four image types are accepted", () => {
+  for (const type of ["image/png", "image/jpeg", "image/gif", "image/webp"])
+    assert.equal(imageUploadProblem({ type, size: 1024 }), null);
+});
+
+test("other file types are rejected", () => {
+  assert.equal(
+    imageUploadProblem({ type: "image/svg+xml", size: 1024 }),
+    "Only PNG, JPEG, GIF and WebP images can be added.",
+  );
+});
+
+test("images over 25 MB are rejected", () => {
+  const problem = imageUploadProblem({ type: "image/png", size: 26 * 1024 * 1024 });
+  assert.ok(problem?.includes("26.0 MB"));
+  assert.ok(problem?.includes("25 MB"));
+});
+
+test("an image exactly at the limit is accepted", () => {
+  assert.equal(imageUploadProblem({ type: "image/png", size: MAX_IMAGE_BYTES }), null);
 });
