@@ -1330,7 +1330,7 @@ export function InteractiveCanvas({
         arrowPreview={arrowPreview}
       />
       <StylePanel editor={editor} />
-      <EngineChrome editor={editor} />
+      <EngineChrome editor={editor} width={width} height={height} />
       {editingId && scene.byId.get(editingId)?.type === "media-card" && (
         <CaptionEditorOverlay
           shape={scene.byId.get(editingId)!}

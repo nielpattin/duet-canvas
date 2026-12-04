@@ -7,6 +7,7 @@ import { createPage, sortedPages } from "../model/page.ts";
 import { cloneShapes } from "../interaction/clipboard.ts";
 import { ChatToggle } from "../../chat/ChatPanel.tsx";
 import { setDarkMode } from "../../chat/theme.ts";
+import { Minimap } from "./Minimap.tsx";
 import { useMountEffect } from "../react/useMountEffect.ts";
 
 const TOOLS: Array<[string, string]> = [
@@ -236,7 +237,15 @@ function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
   );
 }
 
-export function EngineChrome({ editor }: { editor: CanvasEditor }) {
+export function EngineChrome({
+  editor,
+  width,
+  height,
+}: {
+  editor: CanvasEditor;
+  width: number;
+  height: number;
+}) {
   const tool = useValue(editor.currentToolId);
   const pageId = useValue(editor.currentPageId);
   const camera = useValue(editor.camera);
@@ -563,6 +572,7 @@ export function EngineChrome({ editor }: { editor: CanvasEditor }) {
           ))}
         </div>
       )}
+      <Minimap editor={editor} width={width} height={height} dark={dark} />
       <div
         data-engine-zoom
         data-dark={dark}

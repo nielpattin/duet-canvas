@@ -110,12 +110,22 @@
 [data-dark="true"][data-engine-topbar],
 [data-dark="true"][data-engine-status] > *,
 [data-dark="true"][data-engine-toolbar],
+[data-dark="true"][data-engine-minimap],
 [data-dark="true"][data-engine-zoom],
 [data-dark="true"][data-engine-menu],
 [data-dark="true"][data-style-panel] {
   background: #1f1f1f !important;
   border-color: #343a40 !important;
   color: #f1f3f5 !important;
+}
+
+/* Keep the miniature readable: miniature strokes would otherwise shrink to
+   sub-pixel widths and vanish. */
+.engine-minimap-svg [stroke] {
+  vector-effect: non-scaling-stroke;
+}
+.engine-minimap-svg [stroke-width] {
+  stroke-width: 1px;
 }
 [data-dark="true"][data-engine-topbar] button,
 [data-dark="true"][data-engine-topbar] select,
