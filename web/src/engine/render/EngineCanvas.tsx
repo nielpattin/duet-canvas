@@ -192,6 +192,7 @@ export function EngineCanvas({
       data-selected-ids={selectedIds.join(",")}
       data-selected-types={selectedIds.map((id) => scene.byId.get(id)?.type ?? "").join(",")}
       data-camera-z={camera.z}
+      data-zoomed-out={camera.z < 1 ? "true" : undefined}
       data-selected-rotation={selectedRotation ?? 0}
       data-camera-x={camera.x}
       data-camera-y={camera.y}

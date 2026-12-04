@@ -12,6 +12,7 @@ import { CAPTION_H } from "../model/mediaCard.ts";
 import { RichText } from "./RichText.tsx";
 import { measureTextHeight } from "./measureText.ts";
 import { inkyEllipsePath, inkyPolygonPath } from "./inky.ts";
+import { isPixelArt } from "../model/image.ts";
 
 type Props = Record<string, unknown>;
 
@@ -876,6 +877,13 @@ class ImageUtil extends ShapeUtil {
     return String((asset?.props as { src?: string } | undefined)?.src ?? props.url ?? "");
   }
 
+  private natural(shape: TLShape, ctx: RenderContext): { w: number; h: number } {
+    const props = propsOf(shape);
+    const asset = props.assetId ? ctx.assets.get(String(props.assetId)) : undefined;
+    const assetProps = asset?.props as { w?: number; h?: number } | undefined;
+    return { w: Number(assetProps?.w ?? 0), h: Number(assetProps?.h ?? 0) };
+  }
+
   getBounds(shape: TLShape, ctx: RenderContext): Box {
     const abs = absolutePosition(shape, ctx.byId);
     const props = propsOf(shape);
@@ -892,6 +900,7 @@ class ImageUtil extends ShapeUtil {
         key={shape.id}
         src={this.src(shape, ctx)}
         alt={String(props.altText ?? "")}
+        data-pixel-art={isPixelArt(this.natural(shape, ctx), { w, h }) ? "true" : undefined}
         style={{
           position: "absolute",
           left: abs.x,

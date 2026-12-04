@@ -41,6 +41,15 @@
   text-rendering: auto;
 }
 
+/* Sprites and icons stay crisp while zoomed in; smoothing wins when the
+   canvas shrinks them or draws them in the minimap. */
+.engine-overlay img[data-pixel-art="true"] {
+  image-rendering: pixelated;
+}
+.engine-canvas[data-zoomed-out="true"] .engine-overlay img[data-pixel-art="true"] {
+  image-rendering: auto;
+}
+
 .engine-text-editor .ProseMirror {
   outline: none;
   min-height: 1em;
