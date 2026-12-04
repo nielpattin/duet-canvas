@@ -10,7 +10,7 @@ The reference app was read through the parity server, not the tldraw source:
 
 ```sh
 node bin/cduet.mjs start --port 5859 --data-dir .parity/data
-pnpm parity:text > parity/spikes/text-proof.json
+bun run parity:text > parity/spikes/text-proof.json
 ```
 
 Evidence: `parity/spikes/text-proof.json`.

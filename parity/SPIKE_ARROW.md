@@ -11,7 +11,7 @@ read, not the tldraw source:
 
 ```sh
 node bin/cduet.mjs start --port 5859 --data-dir .parity/data
-pnpm parity:arrows > parity/spikes/arrow-dom.json
+bun run parity:arrows > parity/spikes/arrow-dom.json
 ```
 
 Evidence: `parity/spikes/arrow-dom.json`.

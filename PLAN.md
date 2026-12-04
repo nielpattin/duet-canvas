@@ -26,12 +26,12 @@
 
 The migration is done only when all of these are true:
 
-1. **Dependency:** `pnpm why tldraw`, `pnpm why @tldraw/editor`, `pnpm why @tldraw/sync`, `pnpm why @tldraw/sync-core` and `pnpm why @tldraw/driver` return nothing. Only MIT `@tldraw/*` packages remain.
+1. **Dependency:** `vp why tldraw`, `vp why @tldraw/editor`, `vp why @tldraw/sync`, `vp why @tldraw/sync-core` and `vp why @tldraw/driver` return nothing. Only MIT `@tldraw/*` packages remain.
 2. **Visual parity:** every fixture in the parity matrix (§6.2 and Appendix C) passes the pixel/geometry gates in both light and dark themes at 1700×900 (the reference screenshot), 1440×900 and 1280×800, with a human sign-off on the diff images.
 3. **Behaviour:** the interaction suite (§9) passes: create/edit/move/resize/rotate every shape; arrows bind/unbind; text and note editing; undo/redo; copy/paste; pages; menus; keyboard shortcuts; marks/media cards.
 4. **Data:** a copy of a real `canvas.db` opens, validates and renders every record; the new server reads **and writes** the same format; a write/reopen round-trip produces identical records.
-5. **MCP:** `pnpm --filter server test` and `pnpm --filter server test:agents` pass; the same agent scenario against old and new servers produces the same final records and the same human-readable tool output (clock numbers excluded).
-6. **Build and performance:** `pnpm --filter web build` passes (the server serves `web/dist`); against the reference on the same machine, pan/zoom at 1,000 shapes stays ≥ 55 fps median, initial render of the fixture is not more than 20% slower, and there is no memory blow-up.
+5. **MCP:** `bun run --cwd server test` and `bun run test:agents` pass; the same agent scenario against old and new servers produces the same final records and the same human-readable tool output (clock numbers excluded).
+6. **Build and performance:** `bun run build` passes (the server serves `web/dist`); against the reference on the same machine, pan/zoom at 1,000 shapes stays ≥ 55 fps median, initial render of the fixture is not more than 20% slower, and there is no memory blow-up.
 7. **No watermark, no tldraw branding, no tldraw code/assets/CSS/translations.** All icons original; fonts are upstream OFL (IBM Plex, Shantell Sans) with notices; licence/provenance file exists.
 8. **Docs:** `README.md` no longer says "built on tldraw"; `PLAN.md`, `PARITY_SPEC.md`, `LICENSES.md` and the parity report are current; the screenshot is regenerated from the new app.
 9. **Rollback is possible until the cutover:** the old build and a database backup exist, and the cutover is one revert away.
@@ -134,9 +134,9 @@ CREATE TABLE metadata (
 
 `@tldraw/tlschema` depends only on the MIT packages above. Pin all six to `5.6.0` for the migration; do not upgrade majors mid-flight.
 
-Both `@tldraw/store` and `@tldraw/tlschema` declare React peers (`@tldraw/store`: `react`; `@tldraw/tlschema`: `react` and `react-dom`; `^18.2.0 || ^19.2.1`). The server already resolves them; if pnpm strict peers complain when the server imports the store directly, add `react`/`react-dom` to the server package (MIT and Node-safe) rather than relaxing peer settings.
+Both `@tldraw/store` and `@tldraw/tlschema` declare React peers (`@tldraw/store`: `react`; `@tldraw/tlschema`: `react` and `react-dom`; `^18.2.0 || ^19.2.1`). The server already resolves them; if strict peer checks complain when the server imports the store directly, add `react`/`react-dom` to the server package (MIT and Node-safe) rather than relaxing peer settings.
 
-Add the MIT packages as **direct dependencies of each workspace that imports them** (`web/package.json`, `server/package.json`); do not rely on pnpm's transitive resolution. The server needs `@tldraw/store` for the new storage; the web needs `tlschema`, `store`, `state`, `state-react`, `utils` and `validate`.
+Add the MIT packages as **direct dependencies of each workspace that imports them** (`web/package.json`, `server/package.json`); do not rely on transitive resolution. The server needs `@tldraw/store` for the new storage; the web needs `tlschema`, `store`, `state`, `state-react`, `utils` and `validate`.
 
 ### 4.2 Reuse — MIT third-party
 
@@ -548,14 +548,14 @@ Estimates are person-weeks for one experienced engineer who knows the codebase; 
 ### Commands (add to `package.json`)
 
 ```sh
-pnpm -r typecheck                 # existing gate
-pnpm --filter web build           # required after web changes; the server serves web/dist
-pnpm --filter server test         # existing server unit tests
-pnpm --filter server test:agents  # existing agent e2e
-pnpm test:engine                  # new: engine unit tests (Vitest)
-pnpm test:visual                  # new: Playwright visual + interaction
-pnpm test:visual:update           # update goldens (review the diff!)
-pnpm check:licenses               # forbidden packages/imports
+bun run typecheck                 # existing gate
+bun run build                     # required after web changes; the server serves web/dist
+bun run --cwd server test         # existing server unit tests
+bun run test:agents               # existing agent e2e
+bun run test:engine               # engine unit tests (node --test)
+bun run test:visual               # Playwright visual + interaction
+bun run test:visual:update        # update goldens (review the diff!)
+bun run check:licenses            # forbidden packages/imports
 ```
 
 ### Suites
@@ -654,7 +654,7 @@ The goal is visual continuity for existing users, not passing the app off as tld
 | Cutover style                               | Branch + parity gate, then merge           | Safer than a runtime feature flag with two engines                 |
 | Keep `@tldraw/*` dev dependency for goldens | No                                         | Goldens are committed images; the reference is a separate checkout |
 | Engine location                             | `web/src/engine` + `server/src/storage`    | Lazy: no new workspace package                                     |
-| Tests                                       | Vitest + Playwright (dev-only)             | Standard for Vite/React; no production cost                        |
+| Tests                                       | node:test + Playwright (dev-only)          | Already in the repo; no production cost                            |
 
 ---
 

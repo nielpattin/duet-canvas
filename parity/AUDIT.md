@@ -4,13 +4,13 @@ Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off
 
 | Check                         | Command                                                       | Result                                                       |
 | ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| Types                         | `pnpm -r typecheck`                                           | pass (server, web)                                           |
-| Engine tests                  | `pnpm test:engine`                                            | pass                                                         |
-| Server tests                  | `pnpm --filter server test`                                   | 13/13                                                        |
-| Render/interaction regression | `pnpm test:render`                                            | 8/8; canvas crop mean 2.08, over-16 2.75%, over-32 1.80%     |
+| Types                         | `bun run typecheck`                                           | pass (server, web)                                           |
+| Engine tests                  | `bun run test:engine`                                         | pass                                                         |
+| Server tests                  | `bun run --cwd server test`                                   | 13/13                                                        |
+| Render/interaction regression | `bun run test:render`                                         | 8/8; canvas crop mean 2.08, over-16 2.75%, over-32 1.80%     |
 | Full-page light               | 1700×900 fixture vs golden                                    | mean 2.49, over-16 2.36%, over-32 1.59% (watermark included) |
 | Full-page dark                | 1700×900 fixture vs golden                                    | mean 2.75, over-16 2.63%, over-32 1.85% (watermark included) |
-| Production build              | `pnpm --filter web build`                                     | pass                                                         |
+| Production build              | `bun run build`                                               | pass                                                         |
 | Cutover smoke                 | `/` from the built server on 5859                             | engine canvas, chrome and chat toggle mount                  |
 | Storage round-trip            | `node server/scripts/storage-spike.ts .parity/data/canvas.db` | PASS                                                         |
 | Load smoke                    | built `/`, navigation + paint timings                         | DOMContentLoaded 86 ms, FCP 132 ms                           |
@@ -23,7 +23,7 @@ Run on 2026-11-27 after the engine cutover. This is a checkpoint, not a sign-off
 - Elbow routing still differs where the reference chooses a non-midpoint route.
 - The old mark-assistant extras (clear answered marks, automatic region refit on
   every edit path) are only partly ported.
-- `pnpm test:visual` still needs the old reference app; the clone's server speaks
+- `bun run test:visual` still needs the old reference app; the clone's server speaks
   the new protocol.
 - No formal Lighthouse/axe run has been recorded; the smoke scan only checks accessible names and `alt`.
 - The strict `PARITY_SPEC.md` gate is not signed off; this audit records the

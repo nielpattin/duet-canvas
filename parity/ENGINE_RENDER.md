@@ -24,7 +24,7 @@ hand-drawn stroke jitter and the app chrome.
 Evidence: `parity/spikes/engine-render.png`,
 `parity/spikes/engine-diff.png`.
 
-`pnpm test:render` re-captures the fixture and compares the committed reference
+`bun run test:render` re-captures the fixture and compares the committed reference
 crop. It currently gates at mean < 8, over-16 < 9% and over-32 < 6%; this is a
 regression gate, not the strict parity gate from `PARITY_SPEC.md`.
 

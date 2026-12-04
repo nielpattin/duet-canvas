@@ -6,7 +6,7 @@ geo/note/arrow scene?
 ## Method
 
 - Fixture: `web/src/engine/spike/fixture.json`, exported from the seeded
-  `page:page` by `PARITY_UPDATE_SPIKE=1 pnpm parity:seed`.
+  `page:page` by `PARITY_UPDATE_SPIKE=1 bun run parity:seed`.
 - Renderer: `web/src/engine/spike/Canvas.tsx`, plain SVG at camera `{0,0,1}`.
   It reads the records directly; it does not use tldraw.
 - Page: `/engine-spike.html` at 1700×900.
