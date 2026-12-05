@@ -138,6 +138,20 @@
 .engine-minimap-svg [stroke-width] {
   stroke-width: 1px;
 }
+
+[data-engine-topbar] select {
+  color-scheme: light;
+}
+
+[data-engine-topbar][data-dark="true"] select {
+  color-scheme: dark;
+}
+
+[data-engine-topbar] select option {
+  background-color: Canvas;
+  color: CanvasText;
+}
+
 [data-dark="true"][data-engine-topbar] button,
 [data-dark="true"][data-engine-topbar] select,
 [data-dark="true"][data-engine-status] button,
