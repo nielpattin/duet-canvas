@@ -24,6 +24,14 @@ test("resizeBox moves the dragged corner and clamps the minimum", () => {
   assert.equal(resizeBox({ x: 0, y: 0, w: 100, h: 50 }, "se", { x: 0, y: 0 }).w, 10);
 });
 
+test("edge handles move one side only", () => {
+  const box = { x: 0, y: 0, w: 100, h: 50 };
+  assert.deepEqual(resizeBox(box, "e", { x: 140, y: 80 }), { x: 0, y: 0, w: 140, h: 50 });
+  assert.deepEqual(resizeBox(box, "w", { x: -10, y: 90 }), { x: -10, y: 0, w: 110, h: 50 });
+  assert.deepEqual(resizeBox(box, "n", { x: 40, y: -20 }), { x: 0, y: -20, w: 100, h: 70 });
+  assert.deepEqual(resizeBox(box, "s", { x: 30, y: 90 }), { x: 0, y: 0, w: 100, h: 90 });
+});
+
 test("resizeShapes scales shape boxes and geometry props", () => {
   const shape = {
     id: "shape:test",

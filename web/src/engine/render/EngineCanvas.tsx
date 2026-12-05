@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { CanvasEditor } from "../editor.ts";
 import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from "../model/geometry.ts";
+import { selectionCorners } from "../model/handles.ts";
 import { buildScene, sceneContext } from "./scene.ts";
 import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from "./shapeUtils.tsx";
 import "./engine.css";
@@ -97,9 +98,6 @@ export function EngineCanvas({
   const svgTransform = `translate(${-camera.x * camera.z} ${-camera.y * camera.z}) scale(${camera.z})`;
   const selectionStroke = 1.5 / camera.z;
   const handleSize = 8 / camera.z;
-  const rotationPoint = selectionBox
-    ? { x: selectionBox.x + selectionBox.w / 2, y: selectionBox.y - 24 / camera.z }
-    : null;
   const openMarks = scene.ordered.filter(
     (shape) =>
       (shape.meta as { kind?: string; status?: string }).kind === "mark" &&
@@ -330,16 +328,11 @@ export function EngineCanvas({
                 stroke="#4263eb"
                 strokeWidth={selectionStroke}
               />
-              {[
-                [selectionBox.x, selectionBox.y],
-                [selectionBox.x + selectionBox.w, selectionBox.y],
-                [selectionBox.x, selectionBox.y + selectionBox.h],
-                [selectionBox.x + selectionBox.w, selectionBox.y + selectionBox.h],
-              ].map(([x, y], index) => (
+              {selectionCorners(selectionBox).map(([handle, at]) => (
                 <rect
-                  key={index}
-                  x={x! - handleSize / 2}
-                  y={y! - handleSize / 2}
+                  key={handle}
+                  x={at.x - handleSize / 2}
+                  y={at.y - handleSize / 2}
                   width={handleSize}
                   height={handleSize}
                   fill="#ffffff"
@@ -347,26 +340,6 @@ export function EngineCanvas({
                   strokeWidth={selectionStroke}
                 />
               ))}
-              {rotationPoint && (
-                <g>
-                  <line
-                    x1={selectionBox.x + selectionBox.w / 2}
-                    y1={selectionBox.y}
-                    x2={rotationPoint.x}
-                    y2={rotationPoint.y}
-                    stroke="#4263eb"
-                    strokeWidth={selectionStroke}
-                  />
-                  <circle
-                    cx={rotationPoint.x}
-                    cy={rotationPoint.y}
-                    r={handleSize / 2}
-                    fill="#ffffff"
-                    stroke="#4263eb"
-                    strokeWidth={selectionStroke}
-                  />
-                </g>
-              )}
             </g>
           )}
           {marquee && marquee.w > 0 && marquee.h > 0 && (

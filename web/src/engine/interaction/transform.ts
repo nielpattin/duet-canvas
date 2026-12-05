@@ -1,13 +1,14 @@
 import type { TLShape } from "@tldraw/tlschema";
 import type { Box, Point } from "../model/geometry.ts";
 
-export type ResizeHandle = "nw" | "ne" | "sw" | "se";
+/** Which sides a drag moves; the corner handles move two, the edges one. */
+export type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 export function resizeBox(box: Box, handle: ResizeHandle, point: Point): Box {
-  const west = handle === "nw" || handle === "sw";
-  const east = handle === "ne" || handle === "se";
-  const north = handle === "nw" || handle === "ne";
-  const south = handle === "sw" || handle === "se";
+  const west = handle.includes("w");
+  const east = handle.includes("e");
+  const north = handle.includes("n");
+  const south = handle.includes("s");
   let left = box.x;
   let right = box.x + box.w;
   let top = box.y;

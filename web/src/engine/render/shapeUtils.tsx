@@ -295,7 +295,9 @@ class GeoUtil extends ShapeUtil {
           ? `M ${w * 0.2} ${h * 0.5} L ${w * 0.42} ${h * 0.72} L ${w * 0.8} ${h * 0.28}`
           : null;
     return (
-      <g transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation} ${w / 2} ${h / 2})`}>
+      <g
+        transform={`translate(${abs.x} ${abs.y}) rotate(${(abs.rotation * 180) / Math.PI} ${w / 2} ${h / 2})`}
+      >
         {fillMode === "pattern" && (
           <defs>
             <pattern
@@ -680,7 +682,10 @@ class DrawUtil extends ShapeUtil {
     const color = COLORS[String(props.color ?? "black")] ?? COLORS.black;
     const width = DRAW_STROKE[(props.size as keyof typeof DRAW_STROKE) ?? "m"] ?? DRAW_STROKE.m;
     return (
-      <g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
+      <g
+        key={shape.id}
+        transform={`translate(${abs.x} ${abs.y}) rotate(${(abs.rotation * 180) / Math.PI})`}
+      >
         <path
           d={d}
           fill="none"
@@ -789,7 +794,10 @@ class LineUtil extends ShapeUtil {
     const color = strokeColor(ctx, String(props.color ?? "black"));
     const width = LINE_STROKE[(props.size as keyof typeof LINE_STROKE) ?? "m"] ?? LINE_STROKE.m;
     return (
-      <g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
+      <g
+        key={shape.id}
+        transform={`translate(${abs.x} ${abs.y}) rotate(${(abs.rotation * 180) / Math.PI})`}
+      >
         <path
           d={d}
           fill="none"
@@ -853,7 +861,10 @@ class HighlightUtil extends ShapeUtil {
     const width =
       HIGHLIGHT_STROKE[(props.size as keyof typeof HIGHLIGHT_STROKE) ?? "m"] ?? HIGHLIGHT_STROKE.m;
     return (
-      <g key={shape.id} transform={`translate(${abs.x} ${abs.y}) rotate(${abs.rotation})`}>
+      <g
+        key={shape.id}
+        transform={`translate(${abs.x} ${abs.y}) rotate(${(abs.rotation * 180) / Math.PI})`}
+      >
         <path
           d={d}
           fill="none"

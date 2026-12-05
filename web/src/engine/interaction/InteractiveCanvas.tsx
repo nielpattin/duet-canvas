@@ -15,7 +15,9 @@ import { useMountEffect } from "../react/useMountEffect.ts";
 import { boundsIntersectBox, hitTest } from "./hitTest.ts";
 import { editCommandFor, zoomCommandFor, type ZoomCommand } from "./keyboard.ts";
 import { applyZoom } from "./zoom.ts";
-import { getSelectionHandle, selectedShapes, selectionBounds } from "./selection.ts";
+import { selectedShapes, selectionBounds } from "./selection.ts";
+import { getSelectionHandle } from "../model/handles.ts";
+import { ROTATE_CURSOR } from "../ui/cursors.ts";
 import {
   resizeBox,
   resizeShapes,
@@ -178,9 +180,11 @@ export function InteractiveCanvas({
   };
 
   const cursorForHandle = (handle: ReturnType<typeof getSelectionHandle>) => {
-    if (handle === "rotate") return "grab";
+    if (handle === "rotate") return ROTATE_CURSOR;
     if (handle === "nw" || handle === "se") return "nwse-resize";
     if (handle === "ne" || handle === "sw") return "nesw-resize";
+    if (handle === "n" || handle === "s") return "ns-resize";
+    if (handle === "e" || handle === "w") return "ew-resize";
     return "default";
   };
 
@@ -191,7 +195,8 @@ export function InteractiveCanvas({
     if (drag.current || tool !== "select") return;
     const point = pagePoint(event);
     const ids = editor.selection.selectedIds.get();
-    const selectedArrow = ids.length === 1 ? scene.byId.get(ids[0]!) : undefined;
+    const single = ids.length === 1 ? scene.byId.get(ids[0]!) : undefined;
+    const selectedArrow = single?.type === "arrow" ? single : undefined;
     const box = selectionBounds(scene, ids);
     const handle = !selectedArrow && box ? getSelectionHandle(box, point, camera.z) : null;
     if (handle) {
@@ -838,7 +843,7 @@ export function InteractiveCanvas({
       return;
     }
     if (current.mode === "rotate") {
-      setCursor("grabbing");
+      setCursor(ROTATE_CURSOR);
       const point = pagePoint(event);
       const angle = Math.atan2(point.y - current.center.y, point.x - current.center.x);
       editor.store.put(rotateShapes(current.originals, angle - current.startAngle));
