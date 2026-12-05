@@ -1,5 +1,5 @@
 import type { TLShape } from "@tldraw/tlschema";
-import type { Point } from "../model/geometry.ts";
+import type { Box, Point } from "../model/geometry.ts";
 import { getShapeUtil, shapeBounds } from "../render/shapeUtils.tsx";
 import { sceneContext, type Scene } from "../render/scene.ts";
 
@@ -20,10 +20,13 @@ export function shapeHit(scene: Scene, shape: TLShape, point: Point, tolerance =
   return util?.hitTest?.(shape, point, sceneContext(scene), tolerance) ?? false;
 }
 
-export function boundsIntersectBox(
-  scene: Scene,
-  box: { x: number; y: number; w: number; h: number },
-): TLShape[] {
+/** The ids a marquee selects: every shape it touches, plus any base selection. */
+export function marqueeSelection(scene: Scene, box: Box, base: string[] = []): string[] {
+  const hits = boundsIntersectBox(scene, box).map((shape) => shape.id);
+  return [...new Set([...base, ...hits])];
+}
+
+export function boundsIntersectBox(scene: Scene, box: Box): TLShape[] {
   const ctx = sceneContext(scene);
   return scene.ordered.filter((shape) => {
     if (shape.isLocked) return false;

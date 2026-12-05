@@ -12,7 +12,7 @@ import { createBindingId, createShapeId, type TLRecord, type TLShape } from "@tl
 import { EngineCanvas } from "../render/EngineCanvas.tsx";
 import { buildScene } from "../render/scene.ts";
 import { useMountEffect } from "../react/useMountEffect.ts";
-import { boundsIntersectBox, hitTest } from "./hitTest.ts";
+import { hitTest, marqueeSelection } from "./hitTest.ts";
 import { editCommandFor, zoomCommandFor, type ZoomCommand } from "./keyboard.ts";
 import { applyZoom } from "./zoom.ts";
 import { selectedShapes, selectionBounds } from "./selection.ts";
@@ -54,7 +54,7 @@ function notify(message: string) {
 
 type Drag =
   | { mode: "pan"; startX: number; startY: number; camera: Camera; right?: boolean }
-  | { mode: "marquee"; start: Point; additive: boolean }
+  | { mode: "marquee"; start: Point; base: string[] }
   | {
       mode: "move";
       start: Point;
@@ -793,8 +793,10 @@ export function InteractiveCanvas({
       }
       return;
     }
+    // Shift extends whatever was selected before the drag started.
+    const base = event.shiftKey ? editor.selection.selectedIds.get() : [];
     if (!event.shiftKey) editor.selection.clear();
-    drag.current = { mode: "marquee", start: point, additive: event.shiftKey };
+    drag.current = { mode: "marquee", start: point, base };
     setMarquee({ x: point.x, y: point.y, w: 0, h: 0 });
     capture(event);
   };
@@ -1009,7 +1011,15 @@ export function InteractiveCanvas({
       ]);
       return;
     }
-    setMarquee(normalizedBox(current.start, pagePoint(event)));
+    // The marquee selects as it grows, so what you see is what you get before
+    // the button is released.
+    const box = normalizedBox(current.start, pagePoint(event));
+    setMarquee(box);
+    const next = marqueeSelection(scene, box, current.base);
+    const selected = editor.selection.selectedIds.get();
+    if (next.length !== selected.length || next.some((id, index) => id !== selected[index])) {
+      editor.selection.select(next);
+    }
   };
 
   const onPointerUp = (event: React.PointerEvent) => {
@@ -1141,11 +1151,7 @@ export function InteractiveCanvas({
     }
     if (current?.mode === "marquee") {
       const box = normalizedBox(current.start, pagePoint(event));
-      const hits = boundsIntersectBox(scene, box)
-        .map((shape) => shape.id)
-        .filter((id) => !editor.selection.selectedIds.get().includes(id) || current.additive);
-      const selected = current.additive ? [...editor.selection.selectedIds.get(), ...hits] : hits;
-      editor.selection.select(selected);
+      editor.selection.select(marqueeSelection(scene, box, current.base));
       setMarquee(null);
       release(event);
     }
