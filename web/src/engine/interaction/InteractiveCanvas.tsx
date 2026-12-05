@@ -13,7 +13,8 @@ import { EngineCanvas } from "../render/EngineCanvas.tsx";
 import { buildScene } from "../render/scene.ts";
 import { useMountEffect } from "../react/useMountEffect.ts";
 import { boundsIntersectBox, hitTest } from "./hitTest.ts";
-import { editCommandFor } from "./keyboard.ts";
+import { editCommandFor, zoomCommandFor, type ZoomCommand } from "./keyboard.ts";
+import { applyZoom } from "./zoom.ts";
 import { getSelectionHandle, selectedShapes, selectionBounds } from "./selection.ts";
 import {
   resizeBox,
@@ -1199,6 +1200,10 @@ export function InteractiveCanvas({
   // latest render rather than closing over the scene that existed at mount.
   const commands = useRef(editCommands());
   commands.current = editCommands();
+  // The keydown listener is installed once, so it must zoom the scene on screen now.
+  const zoom = useRef<(command: ZoomCommand) => void>(() => {});
+  zoom.current = (command) =>
+    applyZoom(editor, { w: viewport.current.width, h: viewport.current.height }, command, scene);
   const addImage = useRef(addImageFile);
   addImage.current = addImageFile;
 
@@ -1217,6 +1222,12 @@ export function InteractiveCanvas({
       if (command) {
         event.preventDefault();
         commands.current[command]();
+        return;
+      }
+      const zoomCommand = zoomCommandFor(event);
+      if (zoomCommand) {
+        if (event.ctrlKey || event.metaKey) event.preventDefault();
+        zoom.current(zoomCommand);
         return;
       }
       if (!event.ctrlKey && !event.metaKey && event.key === "v") {
@@ -1271,26 +1282,6 @@ export function InteractiveCanvas({
         editor.selection.clear();
         setMarquee(null);
         setContextMenu(null);
-      } else if (!event.ctrlKey && !event.metaKey && event.key === "0") {
-        editor.camera.set({ x: 0, y: 0, z: 1 });
-      } else if (!event.ctrlKey && !event.metaKey && (event.key === "=" || event.key === "+")) {
-        const current = editor.camera.get();
-        editor.camera.set(
-          zoomAtViewportPoint(
-            current,
-            { x: viewport.current.width / 2, y: viewport.current.height / 2 },
-            current.z * 1.2,
-          ),
-        );
-      } else if (!event.ctrlKey && !event.metaKey && event.key === "-") {
-        const current = editor.camera.get();
-        editor.camera.set(
-          zoomAtViewportPoint(
-            current,
-            { x: viewport.current.width / 2, y: viewport.current.height / 2 },
-            current.z / 1.2,
-          ),
-        );
       } else if (event.key.startsWith("Arrow")) {
         const ids = editor.selection.selectedIds.get();
         if (ids.length === 0) return;

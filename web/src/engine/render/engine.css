@@ -124,6 +124,7 @@
 [data-dark="true"][data-engine-minimap],
 [data-dark="true"][data-engine-zoom],
 [data-dark="true"][data-engine-menu],
+[data-dark="true"][data-engine-zoom-menu],
 [data-dark="true"][data-style-panel] {
   background: #1f1f1f !important;
   border-color: #343a40 !important;
@@ -157,6 +158,7 @@
 [data-dark="true"][data-engine-status] button,
 [data-dark="true"][data-engine-zoom] button,
 [data-dark="true"][data-engine-menu] button,
+[data-dark="true"][data-engine-zoom-menu] button,
 [data-dark="true"][data-style-panel] button {
   color: #f1f3f5 !important;
 }

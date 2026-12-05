@@ -1,10 +1,13 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { TLShape } from "@tldraw/tlschema";
 import type { CanvasEditor } from "../editor.ts";
-import { zoomAtViewportPoint, cameraCenteredOn } from "../model/camera.ts";
+import { cameraCenteredOn } from "../model/camera.ts";
 import { createPage, sortedPages } from "../model/page.ts";
 import { cloneShapes } from "../interaction/clipboard.ts";
+import { applyZoom } from "../interaction/zoom.ts";
+import type { ZoomCommand } from "../interaction/keyboard.ts";
+import { buildScene } from "../render/scene.ts";
 import { ChatToggle } from "../../chat/ChatPanel.tsx";
 import { setDarkMode } from "../../chat/theme.ts";
 import { Minimap } from "./Minimap.tsx";
@@ -265,6 +268,7 @@ export function EngineChrome({
   );
   const [help, setHelp] = useState(false);
   const [toolsMenu, setToolsMenu] = useState(false);
+  const [zoomMenu, setZoomMenu] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const showToolLock = !PRIMARY_TOOLS.has(tool);
@@ -283,6 +287,7 @@ export function EngineChrome({
     };
   });
   const pages = sortedPages(editor.store);
+  const scene = useMemo(() => buildScene(records, pageId), [records, pageId]);
   const shapes = records.filter((record): record is TLShape => record.typeName === "shape");
   const openMarks = shapes.filter(
     (shape) =>
@@ -323,14 +328,10 @@ export function EngineChrome({
     editor.selection.select(clones.map((shape) => shape.id));
   };
   const idsShapes = () => shapes.filter((shape) => selection.includes(shape.id));
-  const zoom = (factor: number) =>
-    editor.camera.set(
-      zoomAtViewportPoint(
-        camera,
-        { x: viewportWidth / 2, y: viewportHeight / 2 },
-        camera.z * factor,
-      ),
-    );
+  const zoomTo = (command: ZoomCommand) => {
+    applyZoom(editor, { w: viewportWidth, h: viewportHeight }, command, scene);
+    setZoomMenu(false);
+  };
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(editor.store.allRecords(), null, 2)], {
       type: "application/json",
@@ -373,7 +374,11 @@ export function EngineChrome({
         style={chromeBar({ left: 12, top: 10 })}
       >
         <button
-          onClick={() => setMenu((value) => !value)}
+          onClick={() => {
+            setMenu((value) => !value);
+            setToolsMenu(false);
+            setZoomMenu(false);
+          }}
           title="Menu"
           aria-label="Menu"
           className="engine-chrome-icon"
@@ -527,7 +532,11 @@ export function EngineChrome({
           data-tool="more"
           data-tooltip="More tools"
           aria-label="More tools"
-          onClick={() => setToolsMenu((value) => !value)}
+          onClick={() => {
+            setToolsMenu((value) => !value);
+            setMenu(false);
+            setZoomMenu(false);
+          }}
           className="engine-tool-button"
           style={{
             ...toolButton,
@@ -609,7 +618,7 @@ export function EngineChrome({
         style={{ ...chromeBar({}), left: 12, bottom: 14, top: undefined }}
       >
         <button
-          onClick={() => zoom(1 / 1.2)}
+          onClick={() => zoomTo("out")}
           title="Zoom out"
           aria-label="Zoom out"
           className="engine-chrome-icon"
@@ -618,15 +627,22 @@ export function EngineChrome({
           <ToolIcon id="minus" size={16} />
         </button>
         <button
-          onClick={() => editor.camera.set({ x: 0, y: 0, z: 1 })}
-          title="Reset zoom"
+          onClick={() => {
+            setZoomMenu((open) => !open);
+            setMenu(false);
+            setToolsMenu(false);
+          }}
+          title="Zoom"
+          aria-label="Zoom"
+          aria-haspopup="menu"
+          aria-expanded={zoomMenu}
           className="engine-chrome-icon"
           style={{ ...iconButton, minWidth: 48 }}
         >
           {Math.round(camera.z * 100)}%
         </button>
         <button
-          onClick={() => zoom(1.2)}
+          onClick={() => zoomTo("in")}
           title="Zoom in"
           aria-label="Zoom in"
           className="engine-chrome-icon"
@@ -635,6 +651,41 @@ export function EngineChrome({
           <ToolIcon id="plus" size={16} />
         </button>
       </div>
+      {zoomMenu && (
+        <div
+          data-engine-zoom-menu
+          data-dark={dark}
+          role="menu"
+          aria-label="Zoom"
+          onPointerDown={(event) => event.stopPropagation()}
+          style={{
+            ...chromeBar({ padding: "4px" }),
+            left: 12,
+            top: undefined,
+            // Above the zoom pill, like the reference: the menu covers the
+            // minimap only while it is open.
+            bottom: 64,
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: 0,
+            minWidth: 220,
+            borderRadius: 11,
+            boxShadow: "0 8px 24px rgba(15,23,31,0.16)",
+          }}
+        >
+          <MenuItem label="Zoom in" shortcut="Ctrl + =" onClick={() => zoomTo("in")} />
+          <MenuItem label="Zoom out" shortcut="Ctrl + -" onClick={() => zoomTo("out")} />
+          <MenuItem label="Zoom to 100%" shortcut="Shift + 0" onClick={() => zoomTo("actual")} />
+          <MenuSeparator dark={dark} />
+          <MenuItem label="Zoom to fit" shortcut="Shift + 1" onClick={() => zoomTo("fit")} />
+          <MenuItem
+            label="Zoom to selection"
+            shortcut="Shift + 2"
+            disabled={!selection.length}
+            onClick={() => zoomTo("fit-selection")}
+          />
+        </div>
+      )}
       {menu && (
         <div
           data-engine-menu
@@ -734,6 +785,9 @@ export function EngineChrome({
               ["Ctrl+Z / Ctrl+Shift+Z", "Undo / redo"],
               ["Ctrl+C / Ctrl+V / Ctrl+D", "Copy / paste / duplicate"],
               ["Ctrl+M", "Mark selection"],
+              ["Ctrl + = / -", "Zoom in / out"],
+              ["Shift + 0", "Zoom to 100%"],
+              ["Shift + 1 / 2", "Zoom to fit / selection"],
             ].map(([keys, label]) => (
               <div
                 key={keys}
@@ -791,20 +845,28 @@ function MenuItem({
   label,
   shortcut,
   checked,
+  disabled,
   onClick,
 }: {
   label: string;
   shortcut?: string;
   checked?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       className="engine-menu-item"
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked}
-      style={menuButton}
+      aria-disabled={disabled}
+      style={{
+        ...menuButton,
+        opacity: disabled ? 0.45 : 1,
+        cursor: disabled ? "default" : "pointer",
+      }}
     >
       <span style={{ width: 16, display: "grid", placeItems: "center" }}>
         {checked && <ToolIcon id="check" size={14} />}

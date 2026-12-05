@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { editCommandFor, type KeyLike } from "../../src/engine/interaction/keyboard.ts";
+import {
+  editCommandFor,
+  zoomCommandFor,
+  type KeyLike,
+} from "../../src/engine/interaction/keyboard.ts";
 
 const key = (pressed: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   key: pressed,
@@ -45,4 +49,29 @@ test("ctrl+m marks the selection", () => {
 
 test("other modified keys are left to the browser", () => {
   assert.equal(editCommandFor(key("r", { ctrlKey: true })), null);
+});
+
+test("shift+0 resets the zoom to 100%", () => {
+  assert.equal(zoomCommandFor(key(")", { code: "Digit0", shiftKey: true })), "actual");
+  assert.equal(zoomCommandFor(key("0", { code: "Digit0" })), "actual");
+});
+
+test("shift+1 fits the page and shift+2 fits the selection", () => {
+  assert.equal(zoomCommandFor(key("!", { code: "Digit1", shiftKey: true })), "fit");
+  assert.equal(zoomCommandFor(key("@", { code: "Digit2", shiftKey: true })), "fit-selection");
+});
+
+test("plain digits are not zoom shortcuts", () => {
+  assert.equal(zoomCommandFor(key("1", { code: "Digit1" })), null);
+  assert.equal(zoomCommandFor(key("2", { code: "Digit2" })), null);
+});
+
+test("ctrl+equals and ctrl+minus zoom in and out", () => {
+  assert.equal(zoomCommandFor(key("=", { code: "Equal", ctrlKey: true })), "in");
+  assert.equal(zoomCommandFor(key("-", { code: "Minus", ctrlKey: true })), "out");
+});
+
+test("plain equals and minus still zoom", () => {
+  assert.equal(zoomCommandFor(key("=", { code: "Equal" })), "in");
+  assert.equal(zoomCommandFor(key("-", { code: "Minus" })), "out");
 });

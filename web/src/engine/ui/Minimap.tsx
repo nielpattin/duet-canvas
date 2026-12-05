@@ -1,13 +1,12 @@
 import { useMemo, useRef } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { CanvasEditor } from "../editor.ts";
-import type { Box } from "../model/geometry.ts";
-import { uniteBoxes } from "../model/geometry.ts";
 import type { MinimapFit } from "../model/minimap.ts";
 import { cameraCenteredOn, fitBounds } from "../model/camera.ts";
 import { fitMinimap, minimapToPage, minimapWorld, pageToMinimap } from "../model/minimap.ts";
 import { buildScene, sceneContext } from "../render/scene.ts";
-import { getShapeUtil, shapeBounds } from "../render/shapeUtils.tsx";
+import { getShapeUtil } from "../render/shapeUtils.tsx";
+import { FIT_PADDING, pageBounds } from "../interaction/zoom.ts";
 
 const MAP_W = 200;
 const MAP_H = 128;
@@ -37,15 +36,7 @@ export function Minimap({
   const scene = useMemo(() => buildScene(records, pageId), [records, pageId]);
   const theme = dark ? "dark" : "light";
   const ctx = useMemo(() => sceneContext(scene, theme), [scene, theme]);
-  const content = useMemo(
-    () =>
-      scene.ordered.reduce<Box | null>((box, shape) => {
-        if (!getShapeUtil(shape)) return box;
-        const bounds = shapeBounds(shape, ctx);
-        return box ? uniteBoxes(box, bounds) : bounds;
-      }, null),
-    [scene, ctx],
-  );
+  const content = useMemo(() => pageBounds(scene), [scene]);
   const svgShapes = useMemo(
     () =>
       scene.ordered.map((shape) => {
@@ -140,7 +131,7 @@ export function Minimap({
           event.stopPropagation();
           if (!content) return;
           editor.camera.set(
-            fitBounds(content, { w: Math.max(1, width), h: Math.max(1, height) }, 48),
+            fitBounds(content, { w: Math.max(1, width), h: Math.max(1, height) }, FIT_PADDING),
           );
         }}
         onLostPointerCapture={() => {
