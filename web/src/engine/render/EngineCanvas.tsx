@@ -230,7 +230,10 @@ export function EngineCanvas({
       </svg>
       <div className="engine-overlay" style={{ transform, transformOrigin: "0 0" }}>
         {visible.map((shape) => {
-          if (shape.id === editingId && (shape.type === "text" || shape.type === "note"))
+          if (
+            shape.id === editingId &&
+            (shape.type === "text" || shape.type === "note" || shape.type === "arrow")
+          )
             return null;
           const util = getShapeUtil(shape);
           const html = util?.renderHtml?.(shape, ctx);

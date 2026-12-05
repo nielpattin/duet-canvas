@@ -10,7 +10,16 @@ import {
 import type { Box, Point } from "../model/geometry.ts";
 import { CAPTION_H } from "../model/mediaCard.ts";
 import { RichText } from "./RichText.tsx";
-import { measureTextHeight } from "./measureText.ts";
+import {
+  ARROW_LABEL_FONT_SIZE,
+  ARROW_LABEL_LINE_HEIGHT,
+  ARROW_LABEL_PADDING,
+  ARROW_LABEL_WIDTH,
+  layoutArrowLabel,
+  type ArrowLabelLayout,
+} from "./arrowLabel.ts";
+import { measureTextHeight, measureTextWidth } from "./measureText.ts";
+import { fontFamily } from "./fonts.ts";
 import { inkyEllipsePath, inkyPolygonPath } from "./inky.ts";
 import { pixelationFor } from "../model/image.ts";
 
@@ -21,6 +30,8 @@ export interface RenderContext {
   bindings: TLBinding[];
   assets: Map<string, TLAsset>;
   theme?: "light" | "dark";
+  /** The minimap repeats every shape, so it skips canvas-only helpers like masks. */
+  surface?: "canvas" | "minimap";
 }
 
 export const COLORS: Record<string, string> = {
@@ -154,8 +165,7 @@ const geoSizeOf = (props: Props) =>
   GEO_SIZE[(props.size as keyof typeof GEO_SIZE) ?? "m"] ?? GEO_SIZE.m;
 const textSizeOf = (props: Props) =>
   TEXT_SIZE[(props.size as keyof typeof TEXT_SIZE) ?? "m"] ?? TEXT_SIZE.m;
-const fontOf = (props: Props) =>
-  props.font === "draw" ? "'Shantell Sans Informal', cursive" : "'IBM Plex Sans', sans-serif";
+const fontOf = (props: Props) => fontFamily(props.font);
 
 function shapeHeight(shape: TLShape): number {
   const props = propsOf(shape);
@@ -502,7 +512,7 @@ function noteBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
     alignItems: "center",
     justifyContent: "center",
     textAlign: "center",
-    fontFamily: "'Shantell Sans Informal', cursive",
+    fontFamily: fontOf(props),
     fontWeight: 400,
     fontSize:
       NOTE_FONT_SIZE[(props.size as keyof typeof NOTE_FONT_SIZE) ?? "m"] ?? NOTE_FONT_SIZE.m,
@@ -541,9 +551,35 @@ function textBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
   };
 }
 
+/** The inline editor box for an arrow label, centred on the arrow's label point. */
+function arrowLabelEditorStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
+  const props = propsOf(shape);
+  const label = arrowLabelLayout(shape, ctx);
+  return {
+    position: "absolute",
+    left: label.center.x,
+    top: label.center.y,
+    width: ARROW_LABEL_WIDTH + ARROW_LABEL_PADDING * 2,
+    minHeight: label.box.h,
+    padding: ARROW_LABEL_PADDING,
+    boxSizing: "border-box",
+    fontFamily: fontOf(props),
+    fontSize: ARROW_LABEL_FONT_SIZE,
+    fontWeight: props.font === "sans" ? 500 : 400,
+    lineHeight: `${ARROW_LABEL_LINE_HEIGHT}px`,
+    textAlign: "center",
+    color: inkColor(ctx, String((props.labelColor as string | undefined) ?? "black")),
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    transform: "translate(-50%, -50%)",
+  };
+}
+
 /** The page-space box a text or note shape renders its text in; the text editor reuses it. */
 export function editableBoxStyle(shape: TLShape, ctx: RenderContext): CSSProperties {
-  return shape.type === "note" ? noteBoxStyle(shape, ctx) : textBoxStyle(shape, ctx);
+  if (shape.type === "note") return noteBoxStyle(shape, ctx);
+  if (shape.type === "arrow") return arrowLabelEditorStyle(shape, ctx);
+  return textBoxStyle(shape, ctx);
 }
 
 /** Where a new text shape goes so that its caret lands on `point`. */
@@ -1502,13 +1538,46 @@ function pointAlongPolyline(points: Point[], t: number): Point {
   return points[points.length - 1]!;
 }
 
+function measureArrowLabel(text: string, family: string, weight: number): number {
+  return measureTextWidth({
+    text,
+    fontSize: ARROW_LABEL_FONT_SIZE,
+    fontFamily: family,
+    fontWeight: weight,
+  });
+}
+
+/** The arrow's label text, its box and the point it is centred on. */
+export function arrowLabelLayout(
+  shape: TLShape,
+  ctx: RenderContext,
+): ArrowLabelLayout & { text: string; center: Point } {
+  const props = propsOf(shape);
+  const text = textOf(props.richText).trim();
+  const geometry = arrowGeometry(shape, ctx);
+  const t = Math.min(1, Math.max(0, Number(props.labelPosition ?? 0.5)));
+  const center = pointAlongPolyline(geometry.points, t);
+  const family = fontOf(props);
+  const weight = props.font === "sans" ? 500 : 400;
+  return {
+    text,
+    center,
+    ...layoutArrowLabel(text, center, (line) => measureArrowLabel(line, family, weight)),
+  };
+}
+
 class ArrowUtil extends ShapeUtil {
   readonly type = "arrow";
 
   getBounds(shape: TLShape, ctx: RenderContext): Box {
     const geometry = arrowGeometry(shape, ctx);
+    const label = arrowLabelLayout(shape, ctx);
     const xs = geometry.points.map((point) => point.x);
     const ys = geometry.points.map((point) => point.y);
+    if (label.text) {
+      xs.push(label.box.x, label.box.x + label.box.w);
+      ys.push(label.box.y, label.box.y + label.box.h);
+    }
     const minX = Math.min(...xs);
     const minY = Math.min(...ys);
     return {
@@ -1523,6 +1592,18 @@ class ArrowUtil extends ShapeUtil {
     const geometry = arrowGeometry(shape, ctx);
     for (let i = 1; i < geometry.points.length; i++) {
       if (distanceToSegment(point, geometry.points[i - 1]!, geometry.points[i]!) <= tolerance)
+        return true;
+    }
+    // The label is a filled area, so clicking the text picks the arrow too.
+    const label = arrowLabelLayout(shape, ctx);
+    if (label.text) {
+      const box = label.box;
+      if (
+        point.x >= box.x - tolerance &&
+        point.x <= box.x + box.w + tolerance &&
+        point.y >= box.y - tolerance &&
+        point.y <= box.y + box.h + tolerance
+      )
         return true;
     }
     return false;
@@ -1541,6 +1622,30 @@ class ArrowUtil extends ShapeUtil {
     const dashArray = dashArrayFor(props.dash);
     const startFrom = geometry.points[1] ?? geometry.end;
     const endFrom = geometry.points[geometry.points.length - 2] ?? geometry.start;
+    // The reference cuts the body out behind the label instead of painting a
+    // background: the label sits in a gap, and the arrow still runs under it.
+    const label = arrowLabelLayout(shape, ctx);
+    const maskId = `engine-arrow-label-${shape.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    let maskBox: Box | null = null;
+    if (label.text && ctx.surface !== "minimap") {
+      const xs = [
+        ...geometry.points.map((point) => point.x),
+        label.box.x,
+        label.box.x + label.box.w,
+      ];
+      const ys = [
+        ...geometry.points.map((point) => point.y),
+        label.box.y,
+        label.box.y + label.box.h,
+      ];
+      const pad = strokeWidth * 2 + 10;
+      maskBox = {
+        x: Math.min(...xs) - pad,
+        y: Math.min(...ys) - pad,
+        w: Math.max(...xs) - Math.min(...xs) + pad * 2,
+        h: Math.max(...ys) - Math.min(...ys) + pad * 2,
+      };
+    }
     const pathElement = (
       <path
         d={path}
@@ -1550,10 +1655,40 @@ class ArrowUtil extends ShapeUtil {
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeDasharray={dashArray}
+        mask={maskBox ? `url(#${maskId})` : undefined}
       />
     );
     return (
       <g key={shape.id} data-shape-id={shape.id}>
+        {maskBox && (
+          <defs>
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x={maskBox.x}
+              y={maskBox.y}
+              width={maskBox.w}
+              height={maskBox.h}
+            >
+              <rect
+                x={maskBox.x}
+                y={maskBox.y}
+                width={maskBox.w}
+                height={maskBox.h}
+                fill="#ffffff"
+              />
+              <rect
+                x={label.box.x}
+                y={label.box.y}
+                width={label.box.w}
+                height={label.box.h}
+                rx={3.5}
+                ry={3.5}
+                fill="#000000"
+              />
+            </mask>
+          </defs>
+        )}
         {pathElement}
         {arrowheadElement(
           String(props.arrowheadStart ?? "none"),
@@ -1577,26 +1712,22 @@ class ArrowUtil extends ShapeUtil {
     const props = propsOf(shape);
     const text = textOf(props.richText).trim();
     if (!text) return null;
-    const geometry = arrowGeometry(shape, ctx);
-    const t = Math.min(1, Math.max(0, Number(props.labelPosition ?? 0.5)));
-    const mid = pointAlongPolyline(geometry.points, t);
+    const label = arrowLabelLayout(shape, ctx);
     return (
       <div
         key={`${shape.id}:label`}
         style={{
           position: "absolute",
-          left: mid.x,
-          top: mid.y,
-          width: 64,
+          left: label.center.x,
+          top: label.center.y,
+          width: ARROW_LABEL_WIDTH,
           transform: "translate(-50%, -50%)",
-          fontFamily: "'Shantell Sans Informal', cursive",
-          fontWeight: 400,
-          fontSize: 20,
-          lineHeight: "27px",
+          fontFamily: fontOf(props),
+          fontWeight: props.font === "sans" ? 500 : 400,
+          fontSize: ARROW_LABEL_FONT_SIZE,
+          lineHeight: `${ARROW_LABEL_LINE_HEIGHT}px`,
           textAlign: "center",
           color: inkColor(ctx, String(props.labelColor ?? "black")),
-          textShadow:
-            "0 -1px 0 #f9fafb, 0 1px 0 #f9fafb, -1px -1px 0 #f9fafb, 1px -1px 0 #f9fafb, 1px 1px 0 #f9fafb, -1px 1px 0 #f9fafb",
           whiteSpace: "normal",
           pointerEvents: "none",
         }}

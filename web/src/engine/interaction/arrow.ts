@@ -38,7 +38,7 @@ export function createArrow(
       size: style?.size ?? "m",
       arrowheadStart: "none",
       arrowheadEnd: "arrow",
-      font: "draw",
+      font: style?.font ?? "draw",
       start,
       end,
       bend: 0,

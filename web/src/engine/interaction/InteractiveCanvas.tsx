@@ -274,7 +274,13 @@ export function InteractiveCanvas({
     if (event.button !== 0) return;
     const point = pagePoint(event);
     const hit = hitTest(scene, point, 8 / camera.z);
-    if (hit && (hit.type === "text" || hit.type === "note" || hit.type === "media-card")) {
+    if (
+      hit &&
+      (hit.type === "text" ||
+        hit.type === "note" ||
+        hit.type === "media-card" ||
+        hit.type === "arrow")
+    ) {
       editor.selection.select([hit.id]);
       startEditing(hit.id);
       return;

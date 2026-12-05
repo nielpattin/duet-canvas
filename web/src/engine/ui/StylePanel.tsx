@@ -2,6 +2,7 @@ import { useValue } from "@tldraw/state-react";
 import type { CanvasEditor } from "../editor.ts";
 import type { TLShape } from "@tldraw/tlschema";
 import { DEFAULT_TOOL_STYLES } from "../interaction/tools.ts";
+import { FONT_FAMILY, FONT_NAMES, type FontName } from "../render/fonts.ts";
 
 const COLORS: Array<[string, string]> = [
   ["black", "#1d1d1d"],
@@ -41,7 +42,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
   const toolDefaults = DEFAULT_TOOL_STYLES[styleKind];
   const selectedProps = first?.props as Record<string, unknown> | undefined;
   const supports = selectedProps
-    ? ["color", "fill", "dash", "size"].some((key) => key in selectedProps)
+    ? ["color", "fill", "dash", "size", "font"].some((key) => key in selectedProps)
     : !!toolDefaults;
   const props = (selectedProps ?? { ...toolDefaults, ...preferences[styleKind] }) as Record<
     string,
@@ -85,6 +86,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
   };
   const ink = dark ? "#f1f3f5" : "#1d1d1d";
   const activeBg = dark ? "#2b2b2b" : "#f1f3f5";
+  const divider = dark ? "#343a40" : "#e9ecef";
   const has = (key: string) =>
     selectedProps ? key in selectedProps : !!toolDefaults && key in toolDefaults;
   if (!supports) return null;
@@ -198,7 +200,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
         zIndex: 6,
         width: 148,
         height: "auto",
-        paddingBottom: 4,
+        paddingBottom: 8,
         boxSizing: "border-box",
         overflow: "hidden",
         background: "#ffffff",
@@ -255,7 +257,15 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
           style={{ width: "100%", accentColor: "#4263eb", cursor: "pointer" }}
         />
       </div>
-      <div style={{ borderTop: "1px solid #e9ecef", paddingTop: 4 }}>
+      <div
+        style={{
+          borderTop: `1px solid ${divider}`,
+          paddingTop: 4,
+          display: "flex",
+          flexDirection: "column",
+          gap: 4,
+        }}
+      >
         {has("fill") && (
           <div
             style={{ display: "grid", gridTemplateColumns: "repeat(4, 36px)", padding: "0 1px" }}
@@ -297,6 +307,28 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
                 props.size === value,
                 () => apply("size", value),
                 { "data-style": "size", "data-value": value, "aria-label": `Size ${value}` },
+              ),
+            )}
+          </div>
+        )}
+        {has("font") && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 36px)",
+              padding: "4px 1px 0",
+              borderTop: `1px solid ${divider}`,
+            }}
+          >
+            {FONT_NAMES.map((value: FontName) =>
+              square(
+                value,
+                <span style={{ fontFamily: FONT_FAMILY[value], fontSize: 15, lineHeight: 1 }}>
+                  Aa
+                </span>,
+                props.font === value,
+                () => apply("font", value),
+                { "data-style": "font", "data-value": value, "aria-label": `Font ${value}` },
               ),
             )}
           </div>

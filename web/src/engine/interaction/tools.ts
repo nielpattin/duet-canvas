@@ -4,11 +4,11 @@ import type { Point } from "../model/geometry.ts";
 import type { CanvasEditor, ToolStyle } from "../editor.ts";
 
 export const DEFAULT_TOOL_STYLES: Record<string, ToolStyle> = {
-  geo: { color: "blue", fill: "none", dash: "draw", size: "m" },
+  geo: { color: "blue", fill: "none", dash: "draw", size: "m", font: "draw" },
   line: { color: "black", dash: "draw", size: "m" },
-  arrow: { color: "black", fill: "none", dash: "draw", size: "m" },
-  note: { color: "yellow", size: "m" },
-  text: { color: "black", size: "m" },
+  arrow: { color: "black", fill: "none", dash: "draw", size: "m", font: "draw" },
+  note: { color: "yellow", size: "m", font: "draw" },
+  text: { color: "black", size: "m", font: "draw" },
   highlight: { color: "yellow", size: "m" },
   frame: { color: "black" },
   draw: { color: "black", fill: "none", dash: "draw", size: "m" },
@@ -157,7 +157,7 @@ export function createNoteShape(
       color: pick(style, "color", "yellow"),
       labelColor: "black",
       size: pick(style, "size", "m"),
-      font: "draw",
+      font: pick(style, "font", "draw"),
       fontSizeAdjustment: null,
       align: "middle",
       verticalAlign: "middle",
@@ -184,7 +184,7 @@ export function createTextShape(
     props: {
       color: pick(style, "color", "black"),
       size: pick(style, "size", "m"),
-      font: "draw",
+      font: pick(style, "font", "draw"),
       textAlign: "start",
       w: 40,
       richText: emptyRichText,
@@ -220,7 +220,7 @@ export function createGeoShape(
       color: pick(style, "color", "blue"),
       fill: pick(style, "fill", "none"),
       size: pick(style, "size", "m"),
-      font: "draw",
+      font: pick(style, "font", "draw"),
       align: "middle",
       verticalAlign: "middle",
       richText: emptyRichText,

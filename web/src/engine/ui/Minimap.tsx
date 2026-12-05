@@ -35,7 +35,10 @@ export function Minimap({
 
   const scene = useMemo(() => buildScene(records, pageId), [records, pageId]);
   const theme = dark ? "dark" : "light";
-  const ctx = useMemo(() => sceneContext(scene, theme), [scene, theme]);
+  const ctx = useMemo(
+    () => ({ ...sceneContext(scene, theme), surface: "minimap" as const }),
+    [scene, theme],
+  );
   const content = useMemo(() => pageBounds(scene), [scene]);
   const svgShapes = useMemo(
     () =>

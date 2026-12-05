@@ -10,7 +10,7 @@ import { createCanvasStore, type CanvasStore } from "./model/store.ts";
 export const DEFAULT_CAMERA: Camera = { x: 0, y: 0, z: 1 };
 
 export type Cursor = string | { type: string; rotation?: number };
-export type StyleKey = "color" | "fill" | "dash" | "size";
+export type StyleKey = "color" | "fill" | "dash" | "size" | "font";
 export type ToolStyle = Partial<Record<StyleKey, string>>;
 
 export class CanvasEditor {

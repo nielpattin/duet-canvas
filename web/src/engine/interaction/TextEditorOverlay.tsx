@@ -3,7 +3,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
-import type { TLShape } from "@tldraw/tlschema";
+import type { TLBinding, TLShape } from "@tldraw/tlschema";
 import type { CanvasEditor } from "../editor.ts";
 import { useValue } from "@tldraw/state-react";
 import { absolutePosition, editableBoxStyle, textOf } from "../render/shapeUtils.tsx";
@@ -100,12 +100,15 @@ export function TextEditorOverlay({
       ? "dark"
       : "light";
   const byId = new Map<string, TLShape>();
+  const bindings: TLBinding[] = [];
   for (const record of editor.store.allRecords()) {
     if (record.typeName === "shape") byId.set(record.id, record as TLShape);
+    else if (record.typeName === "binding") bindings.push(record as TLBinding);
   }
   // The same box, font and colour the shape renders with, so the text does
   // not change when editing ends.
-  const style = editableBoxStyle(shape, { byId, bindings: [], assets: new Map(), theme });
+  const style = editableBoxStyle(shape, { byId, bindings, assets: new Map(), theme });
+  const editingArrowLabel = shape.type === "arrow";
   const growing = grow && shape.type === "text";
 
   const tiptap = useEditor({
@@ -184,6 +187,13 @@ export function TextEditorOverlay({
           pointerEvents: "all",
           cursor: "text",
           ...(growing ? { width: "max-content", minWidth: 40, whiteSpace: "pre" } : {}),
+          ...(editingArrowLabel
+            ? {
+                background: theme === "dark" ? "#101011" : "#f9fafb",
+                borderRadius: 3.5,
+                boxShadow: `0 0 0 ${1.5 / camera.z}px #4263eb`,
+              }
+            : {}),
         }}
       >
         <EditorContent editor={tiptap} />
