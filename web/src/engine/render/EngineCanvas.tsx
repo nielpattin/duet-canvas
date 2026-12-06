@@ -7,6 +7,9 @@ import { buildScene, sceneContext } from "./scene.ts";
 import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from "./shapeUtils.tsx";
 import "./engine.css";
 
+// Shapes being erased stay visible as ghosts until the eraser gesture ends.
+const ERASED_OPACITY = 0.3;
+
 const GRID_STEPS = [
   { min: -1, mid: 0.15, step: 64 },
   { min: 0.05, mid: 0.375, step: 16 },
@@ -35,6 +38,7 @@ export function EngineCanvas({
   editingId = null,
   laser,
   arrowPreview,
+  erasingIds,
 }: {
   editor: CanvasEditor;
   width: number;
@@ -43,6 +47,7 @@ export function EngineCanvas({
   editingId?: string | null;
   laser?: Point[];
   arrowPreview?: { start: Point; end: Point } | null;
+  erasingIds?: ReadonlySet<string>;
 }) {
   const pageId = useValue(editor.currentPageId);
   const currentTool = useValue(editor.currentToolId);
@@ -81,7 +86,10 @@ export function EngineCanvas({
     return boxIntersects(expandBox(shapeBounds(shape, ctx), margin), view);
   });
 
-  const singleSelected = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined;
+  const singleSelected =
+    selectedIds.length === 1 && !erasingIds?.has(selectedIds[0]!)
+      ? scene.byId.get(selectedIds[0]!)
+      : undefined;
   const singleArrow = singleSelected?.type === "arrow" ? singleSelected : undefined;
   let selectionBox: Box | null = null;
   let selectedRotation: number | null = null;
@@ -89,6 +97,8 @@ export function EngineCanvas({
     if (!selectedIds.includes(shape.id)) continue;
     // Like the reference, the shape being edited shows no selection box.
     if (shape.id === editingId) continue;
+    // Erased shapes are ghosts on their way out; leave their handles out of it.
+    if (erasingIds?.has(shape.id)) continue;
     if (selectedIds.length === 1) selectedRotation = shape.rotation;
     if (singleArrow) continue;
     const bounds = shapeBounds(shape, ctx);
@@ -101,7 +111,8 @@ export function EngineCanvas({
   const openMarks = scene.ordered.filter(
     (shape) =>
       (shape.meta as { kind?: string; status?: string }).kind === "mark" &&
-      (shape.meta as { status?: string }).status === "open",
+      (shape.meta as { status?: string }).status === "open" &&
+      !erasingIds?.has(shape.id),
   );
   const markOutlines: Box[] = [];
   for (const mark of openMarks) {
@@ -117,7 +128,11 @@ export function EngineCanvas({
   }
   const agentShapes = visible.filter((shape) => {
     const meta = shape.meta as { author?: string; kind?: string };
-    return meta.author === "agent" && (meta.kind === "agent-note" || meta.kind === "agent-reply");
+    return (
+      meta.author === "agent" &&
+      (meta.kind === "agent-note" || meta.kind === "agent-reply") &&
+      !erasingIds?.has(shape.id)
+    );
   });
   const selectedShape = selectedIds.length === 1 ? scene.byId.get(selectedIds[0]!) : undefined;
   const selectedMeta = selectedShape?.meta as
@@ -221,7 +236,10 @@ export function EngineCanvas({
             const util = getShapeUtil(shape);
             const svg = util?.renderSvg?.(shape, ctx);
             return svg ? (
-              <g key={`svg:${shape.id}`} opacity={shape.opacity}>
+              <g
+                key={`svg:${shape.id}`}
+                opacity={erasingIds?.has(shape.id) ? shape.opacity * ERASED_OPACITY : shape.opacity}
+              >
                 {svg}
               </g>
             ) : null;
@@ -238,7 +256,12 @@ export function EngineCanvas({
           const util = getShapeUtil(shape);
           const html = util?.renderHtml?.(shape, ctx);
           return html ? (
-            <div key={`html:${shape.id}`} style={{ opacity: shape.opacity }}>
+            <div
+              key={`html:${shape.id}`}
+              style={{
+                opacity: erasingIds?.has(shape.id) ? shape.opacity * ERASED_OPACITY : shape.opacity,
+              }}
+            >
               {html}
             </div>
           ) : null;

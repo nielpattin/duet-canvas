@@ -15,6 +15,16 @@ export function hitTest(scene: Scene, point: Point, tolerance = 8): TLShape | un
   return undefined;
 }
 
+/** Every shape under a point, bottom to top, for tools like the eraser. */
+export function hitTestAll(scene: Scene, point: Point, tolerance = 8): TLShape[] {
+  const ctx = sceneContext(scene);
+  return scene.ordered.filter((shape) => {
+    if (shape.isLocked) return false;
+    const util = getShapeUtil(shape);
+    return util?.hitTest?.(shape, point, ctx, tolerance) ?? false;
+  });
+}
+
 export function shapeHit(scene: Scene, shape: TLShape, point: Point, tolerance = 8): boolean {
   const util = getShapeUtil(shape);
   return util?.hitTest?.(shape, point, sceneContext(scene), tolerance) ?? false;

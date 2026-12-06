@@ -12,7 +12,7 @@ import { createBindingId, createShapeId, type TLRecord, type TLShape } from "@tl
 import { EngineCanvas } from "../render/EngineCanvas.tsx";
 import { buildScene } from "../render/scene.ts";
 import { useMountEffect } from "../react/useMountEffect.ts";
-import { hitTest, marqueeSelection } from "./hitTest.ts";
+import { hitTest, hitTestAll, marqueeSelection } from "./hitTest.ts";
 import { editCommandFor, zoomCommandFor, type ZoomCommand } from "./keyboard.ts";
 import { applyZoom } from "./zoom.ts";
 import { selectedShapes, selectionBounds } from "./selection.ts";
@@ -97,7 +97,7 @@ type Drag =
   | { mode: "line"; shape: TLShape; start: Point; before: Map<string, TLRecord> }
   | { mode: "frame"; shape: TLShape; start: Point; before: Map<string, TLRecord> }
   | { mode: "geo"; shape: TLShape; start: Point; before: Map<string, TLRecord>; moved: boolean }
-  | { mode: "erase"; before: Map<string, TLRecord> }
+  | { mode: "erase"; before: Map<string, TLRecord>; last: Point }
   | { mode: "laser" };
 
 function normalizedBox(a: Point, b: Point): Box {
@@ -143,6 +143,23 @@ export function InteractiveCanvas({
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [laser, setLaser] = useState<Point[] | null>(null);
   const [arrowPreview, setArrowPreview] = useState<{ start: Point; end: Point } | null>(null);
+  // Shapes the eraser has touched fade to a ghost and are removed on release.
+  const erasingIdsRef = useRef<Set<string>>(new Set());
+  const [erasingIds, setErasingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const addErasing = (ids: string[]) => {
+    let changed = false;
+    for (const id of ids) {
+      if (erasingIdsRef.current.has(id)) continue;
+      erasingIdsRef.current.add(id);
+      changed = true;
+    }
+    if (changed) setErasingIds(new Set(erasingIdsRef.current));
+  };
+  const resetErasing = () => {
+    if (erasingIdsRef.current.size === 0) return;
+    erasingIdsRef.current = new Set();
+    setErasingIds(new Set());
+  };
   const clipboard = useRef<TLShape[]>([]);
   const spaceTool = useRef<string | null>(null);
   const rightDragMoved = useRef(false);
@@ -158,6 +175,12 @@ export function InteractiveCanvas({
     editor,
   ]);
   const scene = buildScene(records, pageId);
+  // Frames are containers: deleting one would orphan its children, so the
+  // eraser leaves them to selection + delete.
+  const eraseIdsAt = (point: Point) =>
+    hitTestAll(scene, point, 8 / camera.z)
+      .filter((shape) => shape.type !== "frame")
+      .map((shape) => shape.id);
 
   const viewportPoint = (event: { clientX: number; clientY: number }): Point => {
     const rect = container.current?.getBoundingClientRect();
@@ -644,7 +667,9 @@ export function InteractiveCanvas({
     ) {
       const before = snapshotStore();
       if (tool === "eraser") {
-        drag.current = { mode: "erase", before };
+        resetErasing();
+        addErasing(eraseIdsAt(point));
+        drag.current = { mode: "erase", before, last: point };
       } else if (tool === "laser") {
         setLaser([point]);
         drag.current = { mode: "laser" };
@@ -921,13 +946,21 @@ export function InteractiveCanvas({
       return;
     }
     if (current.mode === "erase") {
-      const hit = hitTest(scene, pagePoint(event), 8 / camera.z);
-      if (hit && !hit.isLocked) {
-        const bindings = scene.bindings
-          .filter((binding) => binding.fromId === hit.id || binding.toId === hit.id)
-          .map((binding) => binding.id);
-        editor.store.remove([hit.id, ...bindings]);
+      const point = pagePoint(event);
+      const from = current.last;
+      const distance = Math.hypot(point.x - from.x, point.y - from.y);
+      // Pointer moves can skip shapes on a fast drag, so sample along the path.
+      const samples = Math.max(1, Math.min(48, Math.ceil(distance / (6 / camera.z))));
+      const ids: string[] = [];
+      for (let index = 1; index <= samples; index++) {
+        const sample = {
+          x: from.x + ((point.x - from.x) * index) / samples,
+          y: from.y + ((point.y - from.y) * index) / samples,
+        };
+        for (const id of eraseIdsAt(sample)) ids.push(id);
       }
+      addErasing(ids);
+      current.last = point;
       return;
     }
     if (current.mode === "laser") {
@@ -1109,6 +1142,14 @@ export function InteractiveCanvas({
       return;
     }
     if (current?.mode === "erase") {
+      const ids = [...erasingIdsRef.current];
+      if (ids.length > 0) {
+        const bindingIds = scene.bindings
+          .filter((binding) => ids.includes(binding.fromId) || ids.includes(binding.toId))
+          .map((binding) => binding.id);
+        editor.store.remove([...ids, ...bindingIds] as TLShape["id"][]);
+      }
+      resetErasing();
       recordAllChanges(current.before);
       release(event);
       return;
@@ -1165,6 +1206,7 @@ export function InteractiveCanvas({
 
   const onPointerCancel = () => {
     drag.current = null;
+    resetErasing();
     setMarquee(null);
     setLaser(null);
     setArrowPreview(null);
@@ -1416,6 +1458,7 @@ export function InteractiveCanvas({
         editingId={editingId}
         laser={laser ?? undefined}
         arrowPreview={arrowPreview}
+        erasingIds={erasingIds}
       />
       <StylePanel editor={editor} />
       <EngineChrome editor={editor} width={width} height={height} />
