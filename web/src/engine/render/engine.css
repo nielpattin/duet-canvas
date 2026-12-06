@@ -65,7 +65,8 @@
   pointer-events: none;
 }
 
-.engine-tool-button {
+.engine-tool-button,
+[data-tooltip] {
   position: relative;
 }
 
@@ -81,7 +82,7 @@
   background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-.engine-tool-button[data-tooltip]::after {
+[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   left: 50%;
@@ -103,8 +104,8 @@
   z-index: 30;
 }
 
-.engine-tool-button[data-tooltip]:hover::after,
-.engine-tool-button[data-tooltip]:focus-visible::after {
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
   opacity: 1;
   transform: translate(-50%, 0);
   transition-delay: 0.35s;
@@ -169,7 +170,14 @@
   color: #f1f3f5 !important;
 }
 
-[data-dark="true"][data-engine-toolbar] .engine-tool-button[data-tooltip]::after {
+[data-dark="true"] [data-tooltip]::after {
   background: #f1f3f5;
   color: #1d1d1d;
+}
+
+/* Chrome at the top of the viewport has no room above it, so its tooltips
+   open downwards. */
+[data-engine-topbar] [data-tooltip]::after {
+  bottom: auto;
+  top: calc(100% + 8px);
 }

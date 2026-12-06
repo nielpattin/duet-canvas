@@ -20,7 +20,7 @@ import {
 } from "./arrowLabel.ts";
 import { measureTextHeight, measureTextWidth } from "./measureText.ts";
 import { fontFamily } from "./fonts.ts";
-import { inkyEllipsePath, inkyPolygonPath } from "./inky.ts";
+import { inkyEllipsePaths, inkyPathPaths, inkyPolygonPaths } from "./inky.ts";
 import { pixelationFor } from "../model/image.ts";
 
 type Props = Record<string, unknown>;
@@ -273,26 +273,50 @@ class GeoUtil extends ShapeUtil {
             : SEMI_FILL;
     const strokeWidth = GEO_STROKE[(props.size as keyof typeof GEO_STROKE) ?? "m"] ?? 3.5;
     const patternId = `engine-hatch-${shape.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-    const common = {
-      fill: fillMode === "pattern" ? `url(#${patternId})` : fill,
+    const fillPaint = fillMode === "pattern" ? `url(#${patternId})` : fill;
+    const stroke = {
+      fill: "none",
       stroke: color,
       strokeWidth,
       strokeDasharray: dashArrayFor(props.dash),
       strokeLinecap: "round" as const,
       strokeLinejoin: "round" as const,
     };
+    const common = { ...stroke, fill: fillPaint };
     const geo = String(props.geo ?? "rectangle");
     const drawn = props.dash === "draw";
     const vertices = geoVertices(geo, w, h);
+    const sketch = (paths: string[]) =>
+      paths.map((d, index) => <path key={index} d={d} {...stroke} strokeDasharray={undefined} />);
     let outline: ReactNode;
     if (!vertices) {
       outline = drawn ? (
-        <path d={inkyEllipsePath(w, h, shape.id, strokeWidth)} {...common} />
+        <>
+          {fillPaint !== "none" && (
+            <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={fillPaint} stroke="none" />
+          )}
+          {sketch(inkyEllipsePaths(w, h, shape.id, strokeWidth))}
+        </>
       ) : (
         <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...common} />
       );
     } else if (drawn) {
-      outline = <path d={inkyPolygonPath(vertices, shape.id, strokeWidth)} {...common} />;
+      const silhouette =
+        geo === "rectangle" || geo === "x-box" || geo === "check-box" ? (
+          <rect width={w} height={h} fill={fillPaint} stroke="none" />
+        ) : (
+          <polygon
+            points={vertices.map(({ x, y }) => `${x},${y}`).join(" ")}
+            fill={fillPaint}
+            stroke="none"
+          />
+        );
+      outline = (
+        <>
+          {fillPaint !== "none" && silhouette}
+          {sketch(inkyPolygonPaths(vertices, shape.id, strokeWidth))}
+        </>
+      );
     } else if (geo === "rectangle" || geo === "x-box" || geo === "check-box") {
       outline = <rect width={w} height={h} rx={7} ry={7} {...common} />;
     } else {
@@ -834,15 +858,29 @@ class LineUtil extends ShapeUtil {
         key={shape.id}
         transform={`translate(${abs.x} ${abs.y}) rotate(${(abs.rotation * 180) / Math.PI})`}
       >
-        <path
-          d={d}
-          fill="none"
-          stroke={color}
-          strokeWidth={width}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={dashArrayFor(props.dash)}
-        />
+        {props.dash === "draw" ? (
+          inkyPathPaths(d, `${shape.id}:line`, width).map((line, index) => (
+            <path
+              key={index}
+              d={line}
+              fill="none"
+              stroke={color}
+              strokeWidth={width}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))
+        ) : (
+          <path
+            d={d}
+            fill="none"
+            stroke={color}
+            strokeWidth={width}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={dashArrayFor(props.dash)}
+          />
+        )}
       </g>
     );
   }
@@ -1646,6 +1684,7 @@ class ArrowUtil extends ShapeUtil {
         h: Math.max(...ys) - Math.min(...ys) + pad * 2,
       };
     }
+    const mask = maskBox ? `url(#${maskId})` : undefined;
     const pathElement = (
       <path
         d={path}
@@ -1655,7 +1694,7 @@ class ArrowUtil extends ShapeUtil {
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeDasharray={dashArray}
-        mask={maskBox ? `url(#${maskId})` : undefined}
+        mask={mask}
       />
     );
     return (

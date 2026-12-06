@@ -379,7 +379,7 @@ export function EngineChrome({
             setToolsMenu(false);
             setZoomMenu(false);
           }}
-          title="Menu"
+          data-tooltip="Menu"
           aria-label="Menu"
           className="engine-chrome-icon"
           style={iconButton}
@@ -405,7 +405,7 @@ export function EngineChrome({
         </select>
         <button
           onClick={() => editor.undo()}
-          title="Undo"
+          data-tooltip="Undo"
           aria-label="Undo"
           className="engine-chrome-icon"
           style={iconButton}
@@ -414,7 +414,7 @@ export function EngineChrome({
         </button>
         <button
           onClick={() => editor.redo()}
-          title="Redo"
+          data-tooltip="Redo"
           aria-label="Redo"
           className="engine-chrome-icon"
           style={iconButton}
@@ -423,7 +423,7 @@ export function EngineChrome({
         </button>
         <button
           onClick={deleteSelection}
-          title="Delete"
+          data-tooltip="Delete"
           aria-label="Delete"
           className="engine-chrome-icon"
           disabled={!selection.length}
@@ -433,7 +433,7 @@ export function EngineChrome({
         </button>
         <button
           onClick={duplicate}
-          title="Duplicate"
+          data-tooltip="Duplicate"
           aria-label="Duplicate"
           className="engine-chrome-icon"
           disabled={!selection.length}
@@ -619,7 +619,7 @@ export function EngineChrome({
       >
         <button
           onClick={() => zoomTo("out")}
-          title="Zoom out"
+          data-tooltip="Zoom out"
           aria-label="Zoom out"
           className="engine-chrome-icon"
           style={iconButton}
@@ -632,7 +632,7 @@ export function EngineChrome({
             setMenu(false);
             setToolsMenu(false);
           }}
-          title="Zoom"
+          data-tooltip="Zoom"
           aria-label="Zoom"
           aria-haspopup="menu"
           aria-expanded={zoomMenu}
@@ -643,7 +643,7 @@ export function EngineChrome({
         </button>
         <button
           onClick={() => zoomTo("in")}
-          title="Zoom in"
+          data-tooltip="Zoom in"
           aria-label="Zoom in"
           className="engine-chrome-icon"
           style={iconButton}

@@ -4,6 +4,36 @@ import type { TLShape } from "@tldraw/tlschema";
 import { DEFAULT_TOOL_STYLES } from "../interaction/tools.ts";
 import { FONT_FAMILY, FONT_NAMES, type FontName } from "../render/fonts.ts";
 
+const FILL_LABEL: Record<string, string> = {
+  none: "No fill",
+  semi: "Semi fill",
+  solid: "Solid fill",
+  pattern: "Pattern fill",
+};
+const DASH_LABEL: Record<string, string> = {
+  draw: "Draw",
+  dashed: "Dashed",
+  dotted: "Dotted",
+  solid: "Solid",
+};
+const SIZE_LABEL: Record<string, string> = {
+  s: "Small",
+  m: "Medium",
+  l: "Large",
+  xl: "Extra large",
+};
+const FONT_LABEL: Record<FontName, string> = {
+  draw: "Draw",
+  sans: "Sans",
+  serif: "Serif",
+  mono: "Mono",
+};
+const labelOf = (value: string) =>
+  value
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
 const COLORS: Array<[string, string]> = [
   ["black", "#1d1d1d"],
   ["grey", "#9fa8b2"],
@@ -256,7 +286,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
         height: "auto",
         paddingBottom: 8,
         boxSizing: "border-box",
-        overflow: "hidden",
+        overflow: "visible",
         background: "#ffffff",
         border: "1px solid #e5e7eb",
         borderRadius: 10,
@@ -271,8 +301,8 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
           <button
             key={name}
             data-style-color={name}
+            data-tooltip={labelOf(name)}
             aria-label={name}
-            title={name}
             onClick={() => apply("color", name)}
             style={{
               width: 36,
@@ -298,7 +328,10 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
           </button>
         ))}
       </div>
-      <div style={{ height: 36, padding: "6px 12px 0", display: "flex", alignItems: "center" }}>
+      <div
+        data-tooltip="Opacity"
+        style={{ height: 36, padding: "6px 12px 0", display: "flex", alignItems: "center" }}
+      >
         <input
           data-style-opacity
           aria-label="Opacity"
@@ -328,6 +361,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
               square(value, fillIcon(value), props.fill === value, () => apply("fill", value), {
                 "data-style": "fill",
                 "data-value": value,
+                "data-tooltip": FILL_LABEL[value] ?? labelOf(value),
                 "aria-label": `Fill ${value}`,
               }),
             )}
@@ -341,6 +375,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
               square(value, dashIcon(value), props.dash === value, () => apply("dash", value), {
                 "data-style": "dash",
                 "data-value": value,
+                "data-tooltip": DASH_LABEL[value] ?? labelOf(value),
                 "aria-label": `Dash ${value}`,
               }),
             )}
@@ -360,7 +395,12 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
                 </span>,
                 props.size === value,
                 () => apply("size", value),
-                { "data-style": "size", "data-value": value, "aria-label": `Size ${value}` },
+                {
+                  "data-style": "size",
+                  "data-value": value,
+                  "data-tooltip": SIZE_LABEL[value] ?? labelOf(value),
+                  "aria-label": `Size ${value}`,
+                },
               ),
             )}
           </div>
@@ -382,7 +422,12 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
                 </span>,
                 props.font === value,
                 () => apply("font", value),
-                { "data-style": "font", "data-value": value, "aria-label": `Font ${value}` },
+                {
+                  "data-style": "font",
+                  "data-value": value,
+                  "data-tooltip": FONT_LABEL[value],
+                  "aria-label": `Font ${value}`,
+                },
               ),
             )}
           </div>
@@ -413,7 +458,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
                 square(value, lineIcon(value), lineKind === value, () => applyLine(value), {
                   "data-style": "line",
                   "data-value": value,
-                  title: value === "arc" ? "Arc" : "Elbow",
+                  "data-tooltip": `Line — ${labelOf(value)}`,
                   "aria-label": `Line ${value}`,
                 }),
               )}
