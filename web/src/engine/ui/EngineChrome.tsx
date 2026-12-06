@@ -286,6 +286,20 @@ export function EngineChrome({
       window.removeEventListener("duet-toast", showToast);
     };
   });
+  useMountEffect(() => {
+    // Chrome popovers are not modal, so a pointer down anywhere else dismisses
+    // them. Trigger buttons are excluded so their own click can toggle them
+    // instead of closing and immediately reopening.
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest("[data-tools-menu], [data-tool='more']")) setToolsMenu(false);
+      if (!target?.closest("[data-engine-menu], [data-menu-toggle='menu']")) setMenu(false);
+      if (!target?.closest("[data-engine-zoom-menu], [data-menu-toggle='zoom']"))
+        setZoomMenu(false);
+    };
+    window.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    return () => window.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+  });
   const pages = sortedPages(editor.store);
   const scene = useMemo(() => buildScene(records, pageId), [records, pageId]);
   const shapes = records.filter((record): record is TLShape => record.typeName === "shape");
@@ -379,8 +393,11 @@ export function EngineChrome({
             setToolsMenu(false);
             setZoomMenu(false);
           }}
+          data-menu-toggle="menu"
           data-tooltip="Menu"
           aria-label="Menu"
+          aria-haspopup="menu"
+          aria-expanded={menu}
           className="engine-chrome-icon"
           style={iconButton}
         >
@@ -515,6 +532,7 @@ export function EngineChrome({
           <button
             key={id}
             data-tool={id}
+            data-active={tool === id}
             data-tooltip={label}
             aria-label={label}
             onClick={() => setTool(id)}
@@ -530,8 +548,11 @@ export function EngineChrome({
         ))}
         <button
           data-tool="more"
+          data-active={extraToolActive}
           data-tooltip="More tools"
           aria-label="More tools"
+          aria-haspopup="menu"
+          aria-expanded={toolsMenu}
           onClick={() => {
             setToolsMenu((value) => !value);
             setMenu(false);
@@ -563,6 +584,7 @@ export function EngineChrome({
               data-tooltip={locked ? "Unlock tool" : "Lock tool"}
               aria-label={locked ? "Unlock tool" : "Lock tool"}
               aria-pressed={locked}
+              data-active={locked}
               onClick={() => editor.isToolLocked.set(!locked)}
               className="engine-tool-button"
               style={{
@@ -598,6 +620,7 @@ export function EngineChrome({
             <button
               key={id}
               data-more-tool={id}
+              className="engine-menu-item"
               onClick={() => {
                 setTool(id);
                 setToolsMenu(false);
@@ -632,6 +655,7 @@ export function EngineChrome({
             setMenu(false);
             setToolsMenu(false);
           }}
+          data-menu-toggle="zoom"
           data-tooltip="Zoom"
           aria-label="Zoom"
           aria-haspopup="menu"

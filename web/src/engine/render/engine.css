@@ -76,6 +76,14 @@
   background-color: rgba(0, 0, 0, 0.05) !important;
 }
 
+/* The selected tool keeps its accent background, so only inactive toolbar
+   buttons light up on hover. A mid-grey wash stays visible on the light pill,
+   the dark pill, and pages Edge auto-darkens. */
+.engine-tool-button:hover:not([data-active="true"]),
+[data-tools-menu] .engine-menu-item:hover {
+  background-color: rgba(128, 128, 128, 0.2) !important;
+}
+
 [data-dark="true"] .engine-menu-item:hover,
 [data-dark="true"] .engine-chrome-icon:not(:disabled):hover,
 [data-dark="true"][data-style-panel] button:hover {
@@ -126,6 +134,7 @@
 [data-dark="true"][data-engine-zoom],
 [data-dark="true"][data-engine-menu],
 [data-dark="true"][data-engine-zoom-menu],
+[data-dark="true"][data-tools-menu],
 [data-dark="true"][data-style-panel] {
   background: #1f1f1f !important;
   border-color: #343a40 !important;
@@ -160,6 +169,7 @@
 [data-dark="true"][data-engine-zoom] button,
 [data-dark="true"][data-engine-menu] button,
 [data-dark="true"][data-engine-zoom-menu] button,
+[data-dark="true"][data-tools-menu] button,
 [data-dark="true"][data-style-panel] button {
   color: #f1f3f5 !important;
 }
