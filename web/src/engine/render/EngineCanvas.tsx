@@ -119,6 +119,12 @@ export function EngineCanvas({
       !erasingIds?.has(shape.id),
   );
   const askMarks = openMarks.filter(markHasText);
+  const badgeShapes = visible.filter(
+    (shape) => (shape.meta as { kind?: string }).kind === "answered-badge",
+  );
+  const contentShapes = visible.filter(
+    (shape) => (shape.meta as { kind?: string }).kind !== "answered-badge",
+  );
   const markOutlines: Box[] = [];
   for (const mark of openMarks) {
     const targets = ((mark.meta as { targetIds?: string[] }).targetIds ?? []).flatMap(
@@ -237,7 +243,7 @@ export function EngineCanvas({
       </svg>
       <svg className="engine-svg" width={width} height={height}>
         <g transform={svgTransform}>
-          {visible.map((shape) => {
+          {contentShapes.map((shape) => {
             const util = getShapeUtil(shape);
             const svg = util?.renderSvg?.(shape, ctx);
             return svg ? (
@@ -252,7 +258,7 @@ export function EngineCanvas({
         </g>
       </svg>
       <div className="engine-overlay" style={{ transform, transformOrigin: "0 0" }}>
-        {visible.map((shape) => {
+        {contentShapes.map((shape) => {
           if (
             shape.id === editingId &&
             (shape.type === "text" || shape.type === "note" || shape.type === "arrow")
@@ -318,6 +324,21 @@ export function EngineCanvas({
             );
           })}
       </div>
+      <svg
+        className="engine-svg"
+        width={width}
+        height={height}
+        style={{ pointerEvents: "none" }}
+        aria-hidden="true"
+      >
+        <g transform={svgTransform}>
+          {badgeShapes.map((shape) => {
+            const util = getShapeUtil(shape);
+            const svg = util?.renderSvg?.(shape, ctx);
+            return svg ? <g key={`badge:${shape.id}`}>{svg}</g> : null;
+          })}
+        </g>
+      </svg>
       <div
         className="engine-decorations"
         style={{ position: "absolute", inset: 0, pointerEvents: "none" }}

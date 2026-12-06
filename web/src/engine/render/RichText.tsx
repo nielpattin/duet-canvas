@@ -28,7 +28,7 @@ function Block({ node }: { node: RichNode }) {
     case "paragraph":
       return (
         <p style={{ margin: 0, textAlign: node.attrs?.textAlign as CSSProperties["textAlign"] }}>
-          {children()}
+          {node.content?.length ? children() : <br />}
         </p>
       );
     case "heading": {
