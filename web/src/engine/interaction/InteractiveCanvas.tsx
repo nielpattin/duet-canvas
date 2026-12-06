@@ -31,6 +31,7 @@ import { StylePanel } from "../ui/StylePanel.tsx";
 import { EngineChrome } from "../ui/EngineChrome.tsx";
 import { cloneShapes } from "./clipboard.ts";
 import { createArrow } from "./arrow.ts";
+import { deletionPlan } from "./delete.ts";
 import { answeredMarkCleanup, createMarkRecords, markPlan, nextOpenMark } from "./marks.ts";
 import { getIndexAbove } from "@tldraw/utils";
 import {
@@ -366,10 +367,9 @@ export function InteractiveCanvas({
   const deleteSelection = () => {
     const ids = editor.selection.selectedIds.get();
     if (ids.length === 0) return;
-    const bindingIds = scene.bindings
-      .filter((binding) => ids.includes(binding.fromId) || ids.includes(binding.toId))
-      .map((binding) => binding.id);
-    editor.run(() => editor.store.remove([...ids, ...bindingIds] as TLShape["id"][]));
+    const plan = deletionPlan(editor.store.allRecords(), ids);
+    if (plan.shapes.length === 0) return;
+    editor.run(() => editor.store.remove([...plan.shapes, ...plan.bindings] as TLRecord["id"][]));
     editor.selection.clear();
   };
 
@@ -1152,10 +1152,8 @@ export function InteractiveCanvas({
     if (current?.mode === "erase") {
       const ids = [...erasingIdsRef.current];
       if (ids.length > 0) {
-        const bindingIds = scene.bindings
-          .filter((binding) => ids.includes(binding.fromId) || ids.includes(binding.toId))
-          .map((binding) => binding.id);
-        editor.store.remove([...ids, ...bindingIds] as TLShape["id"][]);
+        const plan = deletionPlan(editor.store.allRecords(), ids);
+        editor.store.remove([...plan.shapes, ...plan.bindings] as TLRecord["id"][]);
       }
       resetErasing();
       recordAllChanges(current.before);

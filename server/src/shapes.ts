@@ -1121,19 +1121,53 @@ export function deleteShapes(ids: string[]) {
   return room.storage.transaction((txn) => {
     const targets = new Set(ids.map(normShapeId));
     const all = Array.from(txn.values());
-    const doomed: string[] = [];
-    for (const r of all) {
-      if (isShape(r) && (targets.has(r.id) || targets.has(r.parentId as TLShape["id"])))
-        doomed.push(r.id);
-      // Drop bindings that point at, or originate from, a deleted shape.
-      if (
-        isBinding(r) &&
-        (targets.has(r.fromId as TLShape["id"]) || targets.has(r.toId as TLShape["id"]))
-      )
-        doomed.push(r.id);
+    const shapes = all.filter(isShape);
+    const byId = new Map<string, TLShape>(shapes.map((shape) => [shape.id, shape]));
+    const doomed = new Set<string>();
+    const addChildren = (id: string) => {
+      for (const shape of shapes) {
+        if (shape.parentId !== id || doomed.has(shape.id)) continue;
+        doomed.add(shape.id);
+        addChildren(shape.id);
+      }
+    };
+    for (const id of targets) {
+      if (!byId.has(id)) continue;
+      doomed.add(id);
+      addChildren(id);
     }
+    // A mark's box goes with its last mark.
+    const regions = new Set<string>();
+    for (const id of doomed) {
+      const meta = metaOf(byId.get(id)!);
+      if (meta.kind === "mark" && meta.regionId) regions.add(meta.regionId);
+    }
+    const used = new Set(
+      shapes
+        .filter((shape) => metaOf(shape).kind === "mark" && !doomed.has(shape.id))
+        .map((shape) => metaOf(shape).regionId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    for (const id of regions) {
+      if (used.has(id) || !byId.has(id)) continue;
+      doomed.add(id);
+      addChildren(id);
+    }
+    // Link arrows die with either end, as their bindings do.
+    for (const record of all) {
+      if (!isBinding(record)) continue;
+      if (!doomed.has(record.fromId) && !doomed.has(record.toId)) continue;
+      const arrow = byId.get(record.fromId);
+      if (!arrow || metaOf(arrow).kind !== "link") continue;
+      doomed.add(arrow.id);
+      addChildren(arrow.id);
+    }
+    const doomedBindings = all.filter(
+      (record) => isBinding(record) && (doomed.has(record.fromId) || doomed.has(record.toId)),
+    );
     for (const id of doomed) txn.delete(id);
-    return doomed.filter((id) => id.startsWith("shape:"));
+    for (const binding of doomedBindings) txn.delete(binding.id);
+    return [...doomed].filter((id) => id.startsWith("shape:"));
   }).result;
 }
 

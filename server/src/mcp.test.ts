@@ -24,3 +24,37 @@ test("the MCP server exposes the canvas tools and reads the room", async () => {
     await server.close();
   }
 });
+
+test("deleting an agent block removes its link arrow", async () => {
+  const server = buildMcpServer("http://127.0.0.1:5858");
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test", version: "0" });
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name, arguments: args });
+    const text = (result.content as Array<{ type: string; text?: string }>)[0]?.text ?? "{}";
+    return JSON.parse(text);
+  };
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const a = await call("add_text_block", { text: "link test source" });
+    const b = await call("add_text_block", { text: "link test target", near: a.id });
+    const before = await call("get_canvas", {});
+    const arrow = before.shapes.find(
+      (shape: { type: string; from?: string; to?: string }) =>
+        shape.type === "arrow" && (shape.from === b.id || shape.to === b.id),
+    );
+    assert.ok(arrow, "the near block is joined by a link arrow");
+    await call("delete_shapes", { ids: [b.id] });
+    const after = await call("get_canvas", {});
+    assert.equal(
+      after.shapes.some((shape: { id: string }) => shape.id === arrow.id),
+      false,
+      "the orphaned link arrow is deleted with the block",
+    );
+    await call("delete_shapes", { ids: [a.id] });
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
