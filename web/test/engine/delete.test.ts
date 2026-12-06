@@ -26,8 +26,14 @@ const shape = (
   } as unknown as TLShape;
 };
 
-const binding = (id: string, fromId: string, toId: string): TLBinding =>
-  ({ id: `binding:${id}`, typeName: "binding", fromId, toId, props: {} }) as unknown as TLBinding;
+const binding = (id: string, fromId: string, toId: string, terminal: "start" | "end"): TLBinding =>
+  ({
+    id: `binding:${id}`,
+    typeName: "binding",
+    fromId,
+    toId,
+    props: { terminal },
+  }) as unknown as TLBinding;
 
 test("deleting a mark removes its box, badge, link arrow and bindings", () => {
   const target = shape("target", undefined);
@@ -45,9 +51,9 @@ test("deleting a mark removes its box, badge, link arrow and bindings", () => {
     tick,
     link,
     other,
-    binding("link1", link.id, mark.id),
-    binding("link2", link.id, region.id),
-    binding("other1", other.id, target.id),
+    binding("link1", link.id, mark.id, "start"),
+    binding("link2", link.id, region.id, "end"),
+    binding("other1", other.id, target.id, "start"),
   ] as TLRecord[];
   const plan = deletionPlan(records, [mark.id]);
   assert.deepEqual(
@@ -69,12 +75,40 @@ test("deleting an agent reply removes its quote label and link arrow only", () =
     reply,
     quote,
     link,
-    binding("link1", link.id, reply.id),
-    binding("link2", link.id, mark.id),
+    binding("link1", link.id, reply.id, "start"),
+    binding("link2", link.id, mark.id, "end"),
   ] as TLRecord[];
   const plan = deletionPlan(records, [reply.id]);
   assert.deepEqual(plan.shapes.slice().sort(), [reply, quote, link].map((s) => s.id).sort());
   assert.deepEqual(plan.bindings.slice().sort(), ["binding:link1", "binding:link2"].sort());
+});
+
+test("deleting a mark keeps the answer's link arrow and pins its free end", () => {
+  const mark = shape("mark", "mark", { meta: { regionId: "shape:region" } });
+  const region = shape("region", "region", { x: 100, y: 200, props: { w: 50, h: 40 } });
+  const reply = shape("reply", "agent-reply", { meta: { replyTo: mark.id } });
+  const markLink = shape("marklink", "link", { type: "arrow" });
+  const replyLink = shape("replylink", "link", { type: "arrow" });
+  const records = [
+    mark,
+    region,
+    reply,
+    markLink,
+    replyLink,
+    binding("mark-start", markLink.id, mark.id, "start"),
+    binding("mark-end", markLink.id, region.id, "end"),
+    binding("reply-start", replyLink.id, reply.id, "start"),
+    binding("reply-end", replyLink.id, region.id, "end"),
+  ] as TLRecord[];
+  const plan = deletionPlan(records, [mark.id]);
+  assert.deepEqual(plan.shapes.slice().sort(), [mark, region, markLink].map((s) => s.id).sort());
+  assert.deepEqual(
+    plan.bindings.slice().sort(),
+    ["binding:mark-start", "binding:mark-end", "binding:reply-end"].sort(),
+  );
+  assert.equal(plan.updates.length, 1);
+  assert.equal(plan.updates[0]!.id, replyLink.id);
+  assert.deepEqual((plan.updates[0]!.props as { end: unknown }).end, { x: 125, y: 220 });
 });
 
 test("a shared mark box survives deleting one of its marks", () => {
@@ -87,8 +121,8 @@ test("a shared mark box survives deleting one of its marks", () => {
     second,
     region,
     link,
-    binding("link1", link.id, first.id),
-    binding("link2", link.id, region.id),
+    binding("link1", link.id, first.id, "start"),
+    binding("link2", link.id, region.id, "end"),
   ] as TLRecord[];
   const plan = deletionPlan(records, [first.id]);
   assert.deepEqual(plan.shapes.slice().sort(), [first, link].map((s) => s.id).sort());
@@ -103,8 +137,8 @@ test("deleting a shape leaves a user-drawn arrow in place", () => {
     a,
     b,
     arrow,
-    binding("a", arrow.id, a.id),
-    binding("b", arrow.id, b.id),
+    binding("a", arrow.id, a.id, "start"),
+    binding("b", arrow.id, b.id, "end"),
   ] as TLRecord[];
   const plan = deletionPlan(records, [a.id]);
   assert.deepEqual(plan.shapes, [a.id]);

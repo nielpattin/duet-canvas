@@ -1153,17 +1153,35 @@ export function deleteShapes(ids: string[]) {
       doomed.add(id);
       addChildren(id);
     }
-    // Link arrows die with either end, as their bindings do.
-    for (const record of all) {
-      if (!isBinding(record)) continue;
-      if (!doomed.has(record.fromId) && !doomed.has(record.toId)) continue;
-      const arrow = byId.get(record.fromId);
-      if (!arrow || metaOf(arrow).kind !== "link") continue;
-      doomed.add(arrow.id);
-      addChildren(arrow.id);
+    // A link arrow belongs to its source. Deleting the source removes it; deleting
+    // its target only frees that end, so an answer keeps its line to a deleted mark.
+    const bindings = all.filter(isBinding);
+    const terminalOf = (binding: TLBinding) => (binding.props as { terminal?: string }).terminal;
+    const centerOf = (shape: TLShape) => {
+      const rect = rectOf(shape);
+      return rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : null;
+    };
+    for (const arrow of shapes) {
+      if (metaOf(arrow).kind !== "link" || doomed.has(arrow.id)) continue;
+      const ends = bindings.filter((binding) => binding.fromId === arrow.id);
+      const start = ends.find((binding) => terminalOf(binding) === "start");
+      if (start && doomed.has(start.toId)) {
+        doomed.add(arrow.id);
+        addChildren(arrow.id);
+        continue;
+      }
+      const end = ends.find((binding) => terminalOf(binding) === "end");
+      if (!end || !doomed.has(end.toId)) continue;
+      const target = byId.get(end.toId);
+      const center = target ? centerOf(target) : null;
+      if (!center) continue;
+      txn.set(arrow.id, {
+        ...arrow,
+        props: { ...(arrow.props as Record<string, unknown>), end: center },
+      } as TLShape);
     }
-    const doomedBindings = all.filter(
-      (record) => isBinding(record) && (doomed.has(record.fromId) || doomed.has(record.toId)),
+    const doomedBindings = bindings.filter(
+      (binding) => doomed.has(binding.fromId) || doomed.has(binding.toId),
     );
     for (const id of doomed) txn.delete(id);
     for (const binding of doomedBindings) txn.delete(binding.id);

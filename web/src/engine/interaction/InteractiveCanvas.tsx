@@ -369,7 +369,10 @@ export function InteractiveCanvas({
     if (ids.length === 0) return;
     const plan = deletionPlan(editor.store.allRecords(), ids);
     if (plan.shapes.length === 0) return;
-    editor.run(() => editor.store.remove([...plan.shapes, ...plan.bindings] as TLRecord["id"][]));
+    editor.run(() => {
+      if (plan.updates.length > 0) editor.store.put(plan.updates);
+      editor.store.remove([...plan.shapes, ...plan.bindings] as TLRecord["id"][]);
+    });
     editor.selection.clear();
   };
 
@@ -1153,6 +1156,7 @@ export function InteractiveCanvas({
       const ids = [...erasingIdsRef.current];
       if (ids.length > 0) {
         const plan = deletionPlan(editor.store.allRecords(), ids);
+        if (plan.updates.length > 0) editor.store.put(plan.updates);
         editor.store.remove([...plan.shapes, ...plan.bindings] as TLRecord["id"][]);
       }
       resetErasing();
