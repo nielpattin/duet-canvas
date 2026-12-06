@@ -38,6 +38,7 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
     )
     .filter(Boolean) as TLShape[];
   const first = shapes[0];
+  const arrows = shapes.filter((shape) => shape.type === "arrow");
   const styleKind = tool.startsWith("geo:") ? "geo" : tool;
   const toolDefaults = DEFAULT_TOOL_STYLES[styleKind];
   const selectedProps = first?.props as Record<string, unknown> | undefined;
@@ -67,6 +68,33 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
           .map(
             (shape) =>
               ({ ...shape, props: { ...(shape.props as object), [key]: value } }) as TLShape,
+          ),
+      );
+    });
+  };
+  // Only arrows carry a route kind: media cards also have a "kind" prop.
+  const showLine = arrows.length > 0 || tool === "arrow";
+  const lineKind = String(
+    (arrows[0]?.props as { kind?: string } | undefined)?.kind ??
+      (props.kind as string | undefined) ??
+      "arc",
+  );
+  const applyLine = (value: string) => {
+    if (arrows.length === 0) {
+      if (tool !== "arrow") return;
+      editor.stylePreferences.set({
+        ...preferences,
+        arrow: { ...preferences.arrow, kind: value },
+      });
+      return;
+    }
+    editor.run(() => {
+      editor.store.put(
+        arrows
+          .filter((shape) => !shape.isLocked)
+          .map(
+            (shape) =>
+              ({ ...shape, props: { ...(shape.props as object), kind: value } }) as TLShape,
           ),
       );
     });
@@ -151,6 +179,32 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
         fill={value === "solid" || value === "semi" ? "currentColor" : "none"}
         fillOpacity={value === "semi" ? 0.3 : 1}
       />
+    </svg>
+  );
+  const lineIcon = (value: string) => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 20 20"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: "block" }}
+    >
+      {value === "elbow" ? (
+        <>
+          <path d="M3 16V7h14" />
+          <path d="M13.8 4.4 17 7l-3.2 2.6" />
+        </>
+      ) : (
+        <>
+          <path d="M3 16c.6-7.6 7-12.8 14-12" />
+          <path d="M14 1.8 17 4l-2.6 3.2" />
+        </>
+      )}
     </svg>
   );
   const dashIcon = (value: string) => (
@@ -331,6 +385,39 @@ export function StylePanel({ editor }: { editor: CanvasEditor }) {
                 { "data-style": "font", "data-value": value, "aria-label": `Font ${value}` },
               ),
             )}
+          </div>
+        )}
+        {showLine && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 6px 0",
+              borderTop: `1px solid ${divider}`,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                letterSpacing: "0.04em",
+                textTransform: "uppercase",
+                opacity: 0.6,
+              }}
+            >
+              Line
+            </span>
+            <div style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
+              {["arc", "elbow"].map((value) =>
+                square(value, lineIcon(value), lineKind === value, () => applyLine(value), {
+                  "data-style": "line",
+                  "data-value": value,
+                  title: value === "arc" ? "Arc" : "Elbow",
+                  "aria-label": `Line ${value}`,
+                }),
+              )}
+            </div>
           </div>
         )}
       </div>

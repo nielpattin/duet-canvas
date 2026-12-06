@@ -6,7 +6,7 @@ import type { CanvasEditor, ToolStyle } from "../editor.ts";
 export const DEFAULT_TOOL_STYLES: Record<string, ToolStyle> = {
   geo: { color: "blue", fill: "none", dash: "draw", size: "m", font: "draw" },
   line: { color: "black", dash: "draw", size: "m" },
-  arrow: { color: "black", fill: "none", dash: "draw", size: "m", font: "draw" },
+  arrow: { color: "black", fill: "none", dash: "draw", size: "m", font: "draw", kind: "arc" },
   note: { color: "yellow", size: "m", font: "draw" },
   text: { color: "black", size: "m", font: "draw" },
   highlight: { color: "yellow", size: "m" },

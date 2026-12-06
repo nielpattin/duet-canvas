@@ -30,7 +30,7 @@ export function createArrow(
     opacity: 1,
     meta: {},
     props: {
-      kind: "arc",
+      kind: style?.kind ?? "arc",
       labelColor: "black",
       color: style?.color ?? "black",
       fill: style?.fill ?? "none",
