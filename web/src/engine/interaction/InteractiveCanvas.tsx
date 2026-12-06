@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useValue } from "@tldraw/state-react";
 import type { CanvasEditor } from "../editor.ts";
 import {
+  cameraCenteredOn,
   panByViewport,
   viewportToPage,
   zoomAtViewportPoint,
@@ -30,7 +31,7 @@ import { StylePanel } from "../ui/StylePanel.tsx";
 import { EngineChrome } from "../ui/EngineChrome.tsx";
 import { cloneShapes } from "./clipboard.ts";
 import { createArrow } from "./arrow.ts";
-import { createMarkRecords } from "./marks.ts";
+import { answeredMarkCleanup, createMarkRecords, markPlan, nextOpenMark } from "./marks.ts";
 import { getIndexAbove } from "@tldraw/utils";
 import {
   createDrawShape,
@@ -45,6 +46,7 @@ import {
 } from "./tools.ts";
 import { nextIndexAfter } from "../model/indexing.ts";
 import { imageUploadProblem, pixelationFor } from "../model/image.ts";
+import { MEDIA_CARD } from "../model/mediaCard.ts";
 import { sceneContext } from "../render/scene.ts";
 import { arrowGeometry, shapeBounds, textOriginFor } from "../render/shapeUtils.tsx";
 
@@ -478,15 +480,10 @@ export function InteractiveCanvas({
   };
 
   const markSelection = () => {
-    const targets = selected().filter(
-      (shape) =>
-        shape.type !== "arrow" &&
-        (shape.meta as { kind?: string }).kind !== "mark" &&
-        (shape.meta as { kind?: string }).kind !== "region",
-    );
-    if (targets.length === 0) return;
+    const plan = markPlan(selected(), scene.byId);
+    if (plan.targets.length === 0) return;
     const ctx = sceneContext(scene);
-    const boxes = targets.map((shape) => shapeBounds(shape, ctx));
+    const boxes = plan.targets.map((shape) => shapeBounds(shape, ctx));
     const minX = Math.min(...boxes.map((box) => box.x));
     const minY = Math.min(...boxes.map((box) => box.y));
     const maxX = Math.max(...boxes.map((box) => box.x + box.w));
@@ -497,12 +494,41 @@ export function InteractiveCanvas({
     );
     const second = getIndexAbove(first);
     const third = getIndexAbove(second);
-    const created = createMarkRecords(targets, targetBox, pageId, [first, second, third]);
+    const created = createMarkRecords(
+      plan.targets,
+      targetBox,
+      pageId,
+      [first, second, third],
+      plan.reuseRegion,
+    );
     editor.run(() =>
       editor.store.put([created.region, created.arrow, created.note, ...created.bindings]),
     );
     editor.selection.select([created.note.id]);
     setEditingId(created.note.id);
+  };
+
+  const jumpToNextOpenMark = () => {
+    const mark = nextOpenMark(scene.ordered, editor.selection.selectedIds.get());
+    if (!mark) return;
+    const box = shapeBounds(mark, sceneContext(scene));
+    editor.selection.select([mark.id]);
+    editor.camera.set(
+      cameraCenteredOn(
+        editor.camera.get(),
+        { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+        { w: viewport.current.width, h: viewport.current.height },
+      ),
+    );
+  };
+
+  const clearAnsweredMarks = () => {
+    const cleanup = answeredMarkCleanup(editor.store.allRecords(), pageId);
+    if (cleanup.shapes.length === 0) return;
+    editor.run(() =>
+      editor.store.remove([...cleanup.shapes, ...cleanup.bindings] as TLRecord["id"][]),
+    );
+    editor.selection.clear();
   };
 
   const endTool = () => {
@@ -545,26 +571,10 @@ export function InteractiveCanvas({
     const index = nextIndexAfter(
       scene.shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.index),
     );
-    const assetId = `asset:${crypto.randomUUID()}`;
-    const asset = {
-      id: assetId,
-      typeName: "asset",
-      type: "image",
-      props: {
-        w: naturalW,
-        h: naturalH,
-        name: file.name,
-        isAnimated: false,
-        mimeType: file.type || "image/png",
-        src: `/uploads/${uploadId}`,
-        fileSize: file.size,
-      },
-      meta: {},
-    };
     const shape = {
       id: createShapeId(),
       typeName: "shape",
-      type: "image",
+      type: MEDIA_CARD,
       x: point.x - w / 2,
       y: point.y - h / 2,
       rotation: 0,
@@ -576,16 +586,14 @@ export function InteractiveCanvas({
       props: {
         w,
         h,
-        playing: true,
-        url: "",
-        assetId,
-        crop: null,
-        flipX: false,
-        flipY: false,
-        altText: file.name,
+        kind: "image",
+        src: `/uploads/${uploadId}`,
+        mimeType: file.type || "image/png",
+        name: file.name,
+        caption: "",
       },
     };
-    editor.run(() => editor.store.put([asset, shape] as TLRecord[]));
+    editor.run(() => editor.store.put([shape] as TLRecord[]));
     editor.selection.select([shape.id as TLShape["id"]]);
   };
 
@@ -1254,6 +1262,7 @@ export function InteractiveCanvas({
     duplicate,
     selectAll,
     mark: markSelection,
+    nextMark: jumpToNextOpenMark,
   });
   // The keydown listener is installed once, so it reads the commands from the
   // latest render rather than closing over the scene that existed at mount.
@@ -1433,6 +1442,11 @@ export function InteractiveCanvas({
   });
 
   const cursorStyle = typeof cursor === "string" ? cursor : "default";
+  const answeredCount = scene.ordered.filter(
+    (shape) =>
+      (shape.meta as { kind?: string; status?: string }).kind === "mark" &&
+      (shape.meta as { status?: string }).status === "answered",
+  ).length;
   const imagesInSelection = selectedImages();
   const pixelatedSelection =
     imagesInSelection.length > 0 && pixelationOf(imagesInSelection[0]!) !== "smooth";
@@ -1524,6 +1538,14 @@ export function InteractiveCanvas({
                 ]
               : []),
             ["Mark selection", () => markSelection()],
+            ...(answeredCount > 0
+              ? [
+                  [`Clear answered marks (${answeredCount})`, () => clearAnsweredMarks()] as [
+                    string,
+                    () => void,
+                  ],
+                ]
+              : []),
             ["Delete", () => deleteSelection()],
           ].map(([label, action]) => (
             <button

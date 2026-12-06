@@ -7,6 +7,7 @@ import { createPage, sortedPages } from "../model/page.ts";
 import { cloneShapes } from "../interaction/clipboard.ts";
 import { applyZoom } from "../interaction/zoom.ts";
 import type { ZoomCommand } from "../interaction/keyboard.ts";
+import { markHasText, nextOpenMark } from "../interaction/marks.ts";
 import { buildScene } from "../render/scene.ts";
 import { ChatToggle } from "../../chat/ChatPanel.tsx";
 import { setDarkMode } from "../../chat/theme.ts";
@@ -303,13 +304,22 @@ export function EngineChrome({
   const pages = sortedPages(editor.store);
   const scene = useMemo(() => buildScene(records, pageId), [records, pageId]);
   const shapes = records.filter((record): record is TLShape => record.typeName === "shape");
-  const openMarks = shapes.filter(
+  const openMarks = scene.shapes.filter(
     (shape) =>
       (shape.meta as { kind?: string; status?: string }).kind === "mark" &&
-      (shape.meta as { status?: string }).status === "open",
+      (shape.meta as { status?: string }).status === "open" &&
+      markHasText(shape),
   );
   const markCount = openMarks.length;
-  const itemCount = shapes.length;
+  const itemCount = scene.shapes.filter((shape) => {
+    const kind = (shape.meta as { kind?: string }).kind;
+    return (
+      shape.type !== "arrow" &&
+      kind !== "region" &&
+      kind !== "reply-label" &&
+      kind !== "answered-badge"
+    );
+  }).length;
   // The window is only a fallback for the first frame, before the canvas is measured.
   const viewportWidth = width || window.innerWidth;
   const viewportHeight = height || window.innerHeight;
@@ -477,7 +487,7 @@ export function EngineChrome({
         <span
           data-open-marks={markCount}
           onClick={() => {
-            const mark = openMarks[0];
+            const mark = nextOpenMark(openMarks, editor.selection.selectedIds.get());
             if (!mark) return;
             editor.selection.select([mark.id]);
             const props = mark.props as { w?: number; h?: number };

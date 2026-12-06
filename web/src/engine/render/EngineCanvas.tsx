@@ -5,6 +5,8 @@ import { boxIntersects, expandBox, uniteBoxes, type Box, type Point } from "../m
 import { selectionCorners } from "../model/handles.ts";
 import { buildScene, sceneContext } from "./scene.ts";
 import { absolutePosition, arrowGeometry, getShapeUtil, shapeBounds } from "./shapeUtils.tsx";
+import { markHasText } from "../interaction/marks.ts";
+import { chat, useChat } from "../../chat/store.ts";
 import "./engine.css";
 
 // Shapes being erased stay visible as ghosts until the eraser gesture ends.
@@ -58,6 +60,8 @@ export function EngineCanvas({
     editor,
   ]);
   const colorScheme = useValue(editor.colorScheme);
+  const chatReady = useChat((s) => s.availability.kind === "ready" && s.connected);
+  const chatRunning = useChat((s) => s.running);
   const scene = buildScene(records, pageId);
   const resolvedTheme =
     colorScheme === "system"
@@ -114,6 +118,7 @@ export function EngineCanvas({
       (shape.meta as { status?: string }).status === "open" &&
       !erasingIds?.has(shape.id),
   );
+  const askMarks = openMarks.filter(markHasText);
   const markOutlines: Box[] = [];
   for (const mark of openMarks) {
     const targets = ((mark.meta as { targetIds?: string[] }).targetIds ?? []).flatMap(
@@ -267,7 +272,7 @@ export function EngineCanvas({
           ) : null;
         })}
         {visible
-          .filter((shape) => openMarks.some((mark) => mark.id === shape.id))
+          .filter((shape) => askMarks.some((mark) => mark.id === shape.id))
           .map((shape) => {
             const abs = absolutePosition(shape, ctx.byId);
             return (
@@ -275,7 +280,22 @@ export function EngineCanvas({
                 key={`ask:${shape.id}`}
                 data-ask-badge={shape.id}
                 onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => editor.selection.select([shape.id])}
+                disabled={chatRunning}
+                title={
+                  chatRunning
+                    ? "The agent is running"
+                    : chatReady
+                      ? "Ask the agent to answer this mark"
+                      : "Select this mark"
+                }
+                onClick={() => {
+                  editor.selection.select([shape.id]);
+                  if (!chatReady) return;
+                  chat.openPanel();
+                  chat.prompt(
+                    `Answer only the open mark ${shape.id}; leave the other marks alone.`,
+                  );
+                }}
                 style={{
                   position: "absolute",
                   left: abs.x + 164,
@@ -287,7 +307,8 @@ export function EngineCanvas({
                   background: "#e0457b",
                   color: "#ffffff",
                   font: "600 15px IBM Plex Sans, sans-serif",
-                  cursor: "pointer",
+                  cursor: chatRunning ? "default" : "pointer",
+                  opacity: chatRunning ? 0.6 : 1,
                   pointerEvents: "all",
                   boxShadow: "0 2px 6px rgba(15,23,31,0.2)",
                 }}

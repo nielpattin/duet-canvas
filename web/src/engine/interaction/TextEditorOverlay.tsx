@@ -7,6 +7,7 @@ import type { TLBinding, TLShape } from "@tldraw/tlschema";
 import type { CanvasEditor } from "../editor.ts";
 import { useValue } from "@tldraw/state-react";
 import { absolutePosition, editableBoxStyle, textOf } from "../render/shapeUtils.tsx";
+import { reopenAnsweredMark } from "./marks.ts";
 
 export function CaptionEditorOverlay({
   shape,
@@ -143,15 +144,25 @@ export function TextEditorOverlay({
       onDone();
       return;
     }
-    const meta = current.meta as { kind?: string; status?: string; answeredBy?: string };
-    const nextMeta =
-      meta.kind === "mark" && meta.status === "answered"
-        ? { ...meta, status: "open", answeredBy: undefined }
-        : meta;
-    const props: Record<string, unknown> = { ...(current.props as object), richText: content };
-    if (growing && box.current) props.w = Math.ceil(box.current.offsetWidth) + 2;
+    const textProps: Record<string, unknown> = { richText: content };
+    if (growing && box.current) textProps.w = Math.ceil(box.current.offsetWidth) + 2;
+    const changed = textOf((current.props as { richText?: unknown }).richText) !== textOf(content);
+    const reopened = changed ? reopenAnsweredMark(current, editor.store.allRecords()) : undefined;
     editor.run(() => {
-      editor.store.put([{ ...current, meta: nextMeta, props } as TLShape]);
+      if (!reopened) {
+        editor.store.put([
+          { ...current, props: { ...(current.props as object), ...textProps } } as TLShape,
+        ]);
+        return;
+      }
+      editor.store.put(
+        reopened.shapes.map((shape) =>
+          shape.id === current.id
+            ? ({ ...shape, props: { ...(shape.props as object), ...textProps } } as TLShape)
+            : shape,
+        ),
+      );
+      editor.store.remove(reopened.remove);
     });
     onDone();
   };

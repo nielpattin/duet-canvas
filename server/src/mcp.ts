@@ -28,7 +28,7 @@ import { getUiContext } from "./uiContext.ts";
 
 const instructionsFor = (origin: string) =>
   `
-This server is a shared infinite whiteboard (a tldraw canvas) that the user has open in their browser. You and the
+This server is a shared infinite whiteboard that the user has open in their browser. You and the
 user both draw on it. It is saved on the server, so you can read and edit it even when the browser is closed.
 Coordinates are page pixels, x grows right, y grows down. Shape ids look like "shape:abc".
 
@@ -139,7 +139,7 @@ function intersects(
 // Stateless: a fresh server per request. All state lives in the room, not in MCP sessions.
 export function buildMcpServer(origin: string) {
   const server = new McpServer(
-    { name: "duet_canvas", version: "0.4.0" },
+    { name: "duet_canvas", version: "0.1.0" },
     { instructions: instructionsFor(origin) },
   );
 

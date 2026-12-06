@@ -47,6 +47,11 @@ test("ctrl+m marks the selection", () => {
   assert.equal(editCommandFor(key("m", { ctrlKey: true })), "mark");
 });
 
+test("shift+m jumps to the next open mark", () => {
+  assert.equal(editCommandFor(key("M", { shiftKey: true })), "nextMark");
+  assert.equal(editCommandFor(key("m", { shiftKey: true })), "nextMark");
+});
+
 test("other modified keys are left to the browser", () => {
   assert.equal(editCommandFor(key("r", { ctrlKey: true })), null);
 });

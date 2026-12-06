@@ -16,7 +16,7 @@ import { resolveDataDir } from "../server/src/dataDir.ts";
 const root = resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-const usage = (dir = resolveDataDir()) => `cduet ${pkg.version} — local tldraw canvas + MCP server
+const usage = (dir = resolveDataDir()) => `cduet ${pkg.version} — local infinite canvas + MCP server
 
 Usage: cduet [command] [options]
 

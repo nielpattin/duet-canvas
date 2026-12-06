@@ -7,7 +7,8 @@ export type EditCommand =
   | "paste"
   | "duplicate"
   | "selectAll"
-  | "mark";
+  | "mark"
+  | "nextMark";
 
 export type ZoomCommand = "in" | "out" | "actual" | "fit" | "fit-selection";
 
@@ -49,6 +50,8 @@ function keyFromText(key: string): string {
 }
 
 export function editCommandFor(event: KeyLike): EditCommand | null {
+  if (event.shiftKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "m")
+    return "nextMark";
   if (!event.ctrlKey && !event.metaKey) {
     return event.key === "Delete" || event.key === "Backspace" ? "delete" : null;
   }

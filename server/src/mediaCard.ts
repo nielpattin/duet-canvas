@@ -2,7 +2,7 @@ import { createTLSchema, defaultShapeSchemas } from "@tldraw/tlschema";
 import { T } from "@tldraw/validate";
 
 // One shape for an image, GIF or video together with its caption, so the caption can never be left behind.
-// The web app defines the same shape (web/src/mediaCard.tsx): keep the two in sync, the sync room rejects a mismatch.
+// The web app defines the same shape (web/src/engine/model/mediaCard.ts): keep the two in sync, the sync room rejects a mismatch.
 export const MEDIA_CARD = "media-card";
 
 /** Height of the caption strip under the picture, in page pixels. */
