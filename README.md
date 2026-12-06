@@ -7,7 +7,7 @@ Any MCP client (Claude Code, omp, ...) can connect to it. The web app also has a
 
 Status: early (0.1). Expect rough edges. It is a local, single-user tool.
 
-<p align="center"><img src="docs/screenshot.png" alt="The canvas with the Agent chat panel open: a diagram, a pink mark answered by the agent, and a note the agent drew"></p>
+<p align="center"><img src="docs/screenshot.png" alt="The canvas with a diagram, an answered mark (grey with a green tick), an agent text block and a media card"></p>
 
 <p align="center"><img src="docs/architecture.svg" width="560" alt="The browser and the agent both connect to one server. An edit from either is stored in SQLite and advances the canvas clock; the agent calls get_changes to see what the user changed before it edits. The browser also posts its selection and viewport to /api/context (ui-context.json)."></p>
 
@@ -67,8 +67,8 @@ cduet start --port 5859 --data-dir D:\canvas
 - **Model and effort** come from the agent (Claude Code: opus, sonnet, haiku or its default). The picker shows one provider at a time with a search across all. Changing either mid-chat keeps the same chat; the provider's prompt cache restarts for that turn.
 - **Images:** attach, paste or drop (PNG, JPEG, GIF, WebP, up to 6, shrunk to 2000px).
 - **Cost and context** of the current chat show under the box (spend, tokens in context; the bar turns amber, then red).
-- **Chats** are omp sessions in `<data dir>/sessions`; for the other agents the transcript is a JSON file there and the agent's own session is resumed. **History** lists the chats of the selected agent and reopens them; **New chat** starts a new session and keeps the old file. Long chats render the newest 30 messages and load more as you scroll up.
-- **Marks:** Ctrl+M marks the selection, Shift+M jumps to the next open mark, the **Ask** badge on an open mark (or **Ask agent to answer this mark** in its context menu) prompts the agent, **Clear answered marks** tidies up.
+- **Chats** live in `<data dir>/sessions`: omp's sessions and pi's (in `sessions/pi`), plus a JSON transcript for Claude Code, Codex and opencode (each also resumes the agent's own session). **History** lists every agent's chats, tagged with the agent, and reopens one (switching agent if needed); **New chat** starts a new session and keeps the old file. Long chats render the newest 30 messages and load more as you scroll up.
+- **Marks:** Ctrl+M marks the selection, Shift+M jumps to the next open mark; the top-right pill shows the open marks and jumps to the next one, and **Clear answered marks** in the context menu removes the answered ones.
 - The panel follows the canvas light/dark/system theme.
 
 ## Connect your agent
@@ -115,33 +115,30 @@ Sample files to try it with are in `examples/media/`. Only images can be _viewed
 
 **Seeing the canvas:** the agent works from data only. `get_canvas` returns types, positions, sizes, text, colors and arrow bindings, so no browser tab is needed for the agent to work.
 
-**Staying in sync:** every read is live, and every result ends with `canvas.clock` and `canvas.openMarks`. The agent
+**Staying in sync:** every read is live, and every JSON result ends with `canvas.clock` and `canvas.openMarks` (`view_image` returns the image alone). The agent
 passes its last clock to `get_changes` to see what the user added, edited, moved or deleted since.
 The server also sends usage instructions to the agent on connect (see `instructionsFor` in `server/src/mcp.ts`).
 
 ## Talking to the agent: marks
 
-Pick the **Mark** tool in the toolbar (pin icon, key `m`) and click any shape, picture or agent block: a pink note opens
-attached to it with a dashed arrow. Click empty canvas for a free note. The agent reads open marks, answers with a violet
-block placed next to the mark, and marks it answered (it turns grey with a green ✓). Editing an answered mark reopens it. The top-right pill
-shows `N items · M open marks`.
+Select the shapes, picture or agent block you want to talk about, then press Ctrl+M (Cmd+M on macOS) or right-click and choose **Mark selection**. A pink note opens beside the selection, a dashed arrow joins it, and a dashed pink box wraps the selection. The box follows the shapes when you move them. The agent reads open marks, answers with a violet block placed next to the mark, and marks it answered (it turns grey with a green ✓). When the agent answers, the box turns violet and the reply arrow points at it. Editing an answered mark reopens it, so the agent sees the new text.
 
-To mark several shapes at once, select them, right-click and choose **Mark selection**. A dashed pink box is drawn around the selection and one arrow joins the note to it. The box follows the shapes when you move them. When the agent answers, the box turns violet and the answer arrow points at it. `list_marks` returns the box as `selection` (x, y, w, h).
+To give feedback on an answer, click the violet box (its border) or the agent's reply, then choose **Mark selection**. Feedback on the box reuses it: the box turns pink again until the agent answers. The box cannot be moved by hand; it always snaps back around its shapes. `list_marks` returns the box as `selection` (x, y, w, h) and adds `thread` (what you wrote, what the agent answered, and the box, oldest first) so the agent sees the earlier turns.
 
-To give feedback on an answer, click the violet box (its border) or the agent's reply, then choose **Mark selection** (or use the Mark tool on the reply). Feedback on the box reuses it: the box turns pink again until the agent answers. The box cannot be moved by hand; it always wraps its shapes. `list_marks` adds `thread` (what you wrote, what the agent answered, and the box, oldest first) so the agent sees the earlier turns.
+The **?** badge on an open mark asks the agent to answer that mark only. Shift+M jumps to the next open mark, and the top-right pill does the same (`N items · M open marks`). Right-click and choose **Clear answered marks (n)** to remove answered marks and their replies.
 
-Everything the agent creates has `meta.author = 'agent'`. Its text blocks wear a small purple spark icon in the corner and its pictures
-have one before the caption, so you can tell its words and media from yours. Diagram shapes and arrows are not badged. New content is auto-placed in free space so it never overlaps existing shapes.
+Every shape the agent creates has `meta.author = 'agent'`. Its text blocks wear a small purple spark icon in the corner, so you can tell its words from yours. Media cards carry a purple spark before the caption. Diagram shapes and arrows are not badged. New content is auto-placed in free space so it never overlaps existing shapes.
 
 ## Media cards
 
-Pictures, GIFs and videos are one shape (`media-card`): the media plus an editable caption that always moves, resizes and
-deletes with it. Pictures you drop or paste are turned into cards too. Double-click a card (or press Enter) to edit its caption.
-The shape is defined twice, in `server/src/mediaCard.ts` and `web/src/mediaCard.tsx`: keep them in sync.
+A media card (`media-card`) is one shape for an image, GIF or video plus an editable caption that always moves, resizes and
+deletes with it. The agent's `add_media` creates them, and pictures you drop or paste become cards too. To convert an older
+plain picture, right-click it and choose **Convert to media card**. Double-click a card to edit its caption.
+The shape is defined twice, in `server/src/mediaCard.ts` and `web/src/engine/model/mediaCard.ts`: keep them in sync.
 
 ## Data
 
-Your OS data dir, or `DATA_DIR` (`/data` in Docker): `canvas.db` (document), `ui-context.json` (last selection/viewport), `uploads/`, and for the chat `sessions/` and `workspace/`.
+Your OS data dir, or `DATA_DIR` (`/data` in Docker): `canvas.db` (document), `ui-context.json` (last selection/viewport), `uploads/`, and for the chat `chat-token`, `chat-prefs.json`, `chats.json`, `sessions/` and `workspace/`. A detached `cduet start -d` also writes `daemon.json` and `duet_canvas.log` there.
 The default is `%APPDATA%\duet-canvas` on Windows, `~/Library/Application Support/duet-canvas` on macOS and `$XDG_DATA_HOME` (or `~/.local/share`)`/duet-canvas` on Linux.
 
 ## Security

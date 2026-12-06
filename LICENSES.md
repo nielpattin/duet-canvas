@@ -47,8 +47,8 @@ Each icon/cursor is redrawn from the measured reference and gets a row here:
 
 ## Reference material
 
-`docs/screenshot.png` is a reference capture, not a shipped product asset. The reference app and its packages stay in a
-separate checkout. Screenshots and computed styles are allowed evidence for a
+`docs/screenshot.png` is a capture of this app for the README, not an asset from the reference app. The reference app and its packages stay in a
+separate checkout. Screenshots and computed styles of the reference are allowed evidence for a
 clean-room implementation; source, CSS, sprites and translation files are not
 copied.
 

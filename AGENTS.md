@@ -16,6 +16,10 @@ bun run build
 
 Never stop or restart the server: the user runs it. If a change needs a restart (`server/` or `bin/`), say so instead.
 
-## tldraw
+## Canvas engine
 
-Read the tldraw docs (https://tldraw.dev) before building UI on the canvas. Controls that belong to a shape go inside that shape's `ShapeUtil.component` (`pointerEvents: 'all'` + `onPointerDown={stopEventPropagation}`, as in https://tldraw.dev/examples/interactive-shape). Never put them in a floating overlay. Marks are tldraw `note` shapes, drawn by `MarkNoteShapeUtil` in `web/src/markAssist.tsx`.
+The canvas UI is in-house, so read the tldraw docs only for the data layer (`@tldraw/tlschema`, `store`, `state`). Do not import `tldraw`, `@tldraw/editor`, `@tldraw/sync`, `@tldraw/sync-core` or `@tldraw/driver`, and do not copy tldraw UI (see `LICENSES.md`).
+
+- Shape renderers are `ShapeUtil` subclasses in `web/src/engine/render/shapeUtils.tsx` (`getBounds`, `renderSvg`, `renderHtml`; there is no `component`).
+- Canvas interaction lives in `web/src/engine/interaction/` (text and caption editing in `TextEditorOverlay.tsx`), chrome in `web/src/engine/ui/EngineChrome.tsx`, and the selection/badge overlay in `web/src/engine/render/EngineCanvas.tsx`.
+- Marks are a `note` shape plus a dashed `geo` region and a bound arrow, created by `createMarkRecords` in `web/src/engine/interaction/marks.ts`; there is no `MarkNoteShapeUtil` or `markAssist.tsx` anymore.
